@@ -1,12 +1,24 @@
 
 const Database = require('better-sqlite3');
 const path = require('node:path');
+const fs = require('node:fs');
 
-// Create or open the AccessLens database.
-// The database file will be saved inside the server folder.
-const db = new Database(path.join(__dirname, 'accesslens.db'));
+// Use Render's persistent disk when deployed.
+// Otherwise, save the database inside the server folder.
+const databasePath = path.resolve(
+  process.env.DB_PATH || path.join(__dirname, 'accesslens.db')
+);
 
-// Create a table to store previous website scans.
+// Make sure the database folder exists.
+fs.mkdirSync(path.dirname(databasePath), { recursive: true });
+
+// Open or create the database.
+const db = new Database(databasePath);
+
+// Improve database reliability.
+db.pragma('journal_mode = WAL');
+
+// Create the scans table.
 db.exec(`
   CREATE TABLE IF NOT EXISTS scans (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -17,7 +29,7 @@ db.exec(`
   )
 `);
 
-// Save a completed scan in the database.
+// Save a completed scan.
 function saveScan(website, summary, violations) {
   const statement = db.prepare(`
     INSERT INTO scans (website, summary_json, violations_json)
@@ -33,7 +45,7 @@ function saveScan(website, summary, violations) {
   return result.lastInsertRowid;
 }
 
-// Get the most recent scans.
+// Get all previous scans.
 function getScanHistory() {
   const scans = db.prepare(`
     SELECT * FROM scans
@@ -49,7 +61,7 @@ function getScanHistory() {
   }));
 }
 
-// Get one previous scan using its ID.
+// Get one previous scan by ID.
 function getScanById(id) {
   const scan = db.prepare(`
     SELECT * FROM scans WHERE id = ?
@@ -68,7 +80,7 @@ function getScanById(id) {
   };
 }
 
-// Make these functions available to server.js.
+// Export database functions.
 module.exports = {
   db,
   saveScan,
