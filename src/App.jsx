@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import './App.css'
 import { getIssueExplanation } from './data/accessibilityRules'
+const API_BAE = import.meta.env.VITE_API_URL || 'http://localhost:3001'
 
 function App() {
   const [url, setUrl] = useState('')
@@ -35,7 +36,7 @@ function App() {
     setHistoryError('')
 
     try {
-      const response = await fetch('http://localhost:3001/api/history')
+      const response = await fetch('${API_BASE}/api/history')
       const data = await response.json()
 
       if (!response.ok || !data.success) {
@@ -58,7 +59,7 @@ function App() {
   async function viewPreviousScan(scanId) {
     try {
       const response = await fetch(
-        `http://localhost:3001/api/history/${scanId}`
+        `${API_BASE}/api/history/${scanId}`
       )
 
       const data = await response.json()
@@ -116,7 +117,7 @@ function App() {
     setScanResults(null)
 
     try {
-      const response = await fetch('http://localhost:3001/api/scan', {
+      const response = await fetch('${API_BASE}/api/scan', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
