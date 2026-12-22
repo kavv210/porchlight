@@ -1,0 +1,148 @@
+
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap');
+
+/* ----------------------------------
+   ACCESSLENS — EDITORIAL DESIGN
+   Global design foundation
+---------------------------------- */
+
+:root {
+  font-family: 'DM Sans', sans-serif;
+
+  color: #33252c;
+  background: #f7f2e9;
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  --color-ivory: #f7f2e9;
+  --color-paper: #fffdf8;
+  --color-paper-dark: #eee5d8;
+
+  --color-plum: #482b3c;
+  --color-burgundy: #603447;
+  --color-rose: #a4777d;
+
+  --color-gold: #b08a4b;
+  --color-gold-light: #ddc18b;
+
+  --color-text: #33252c;
+  --color-muted: #82747a;
+
+  --color-border: #e6dbcf;
+
+  --font-heading: 'Cormorant Garamond', Georgia, serif;
+  --font-body: 'DM Sans', sans-serif;
+
+  --shadow-soft: 0 8px 30px rgba(67, 43, 54, 0.06);
+  --shadow-card: 0 14px 40px rgba(67, 43, 54, 0.08);
+}
+
+/* Basic reset */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 30px;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  font-family: var(--font-body);
+  background: var(--color-ivory);
+  color: var(--color-text);
+  line-height: 1.6;
+}
+
+/* Editorial headings */
+
+h1,
+h2,
+h3,
+h4,
+h5 {
+  font-family: var(--font-heading);
+  color: var(--color-plum);
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+h1 {
+  letter-spacing: -1.5px;
+}
+
+h2,
+h3 {
+  letter-spacing: -0.5px;
+}
+
+/* Form elements */
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Accessible keyboard focus */
+
+:focus-visible {
+  outline: 3px solid var(--color-gold);
+  outline-offset: 4px;
+}
+
+/* Selection colour */
+
+::selection {
+  background: #e8d5b1;
+  color: #482b3c;
+}
+
+/* Image defaults */
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+/* Scrollbar */
+
+::-webkit-scrollbar {
+  width: 9px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-ivory);
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c8b8a6;
+  border-radius: 20px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-gold);
+}
