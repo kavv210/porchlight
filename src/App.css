@@ -2776,33 +2776,1502 @@
    PRINT
 ========================= */
 
-@media print {
-  .sidebar,
-  .topbar,
-  .cursor-trail-layer,
-  .theme-toggle,
-  .accessibility-toggle,
-  .history-refresh,
-  .scan-form,
-  .contact-section,
-  .footer {
-    display: none !important;
+
+
+/* =========================================================
+   PORCHLIGHT — EDITORIAL MOTION FINISH
+   Floating typography, ambient movement and gentle reveals.
+   All decorative motion respects the reduced-motion setting.
+========================================================= */
+
+.welcome {
+  overflow: hidden;
+}
+
+.hero-floating-words {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.float-word {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  padding: 9px 13px;
+  color: var(--plum);
+  background: var(--surface-glass);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-small);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .16em;
+  white-space: nowrap;
+  animation: editorial-drift 9s ease-in-out infinite;
+}
+
+.float-word-one {
+  top: 15%;
+  left: 42%;
+  animation-delay: -1.5s;
+}
+
+.float-word-two {
+  right: 2%;
+  top: 48%;
+  color: var(--gold);
+  animation-name: editorial-drift-reverse;
+  animation-duration: 11s;
+  animation-delay: -4s;
+}
+
+.float-word-three {
+  bottom: 18%;
+  left: 38%;
+  animation-duration: 12s;
+  animation-delay: -7s;
+}
+
+.editorial-marquee {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  padding: 17px 0;
+  color: var(--plum-dark);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  border-top: 1px solid var(--border);
+}
+
+.editorial-marquee-track {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: clamp(22px, 4vw, 60px);
+  width: max-content;
+  min-width: 200%;
+  animation: marquee-drift 38s linear infinite;
+}
+
+.editorial-marquee-track span {
+  color: var(--ink-2);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .2em;
+  white-space: nowrap;
+}
+
+.editorial-marquee-track i {
+  color: var(--gold);
+  font-size: 15px;
+  font-style: normal;
+}
+
+/* Gentle entrance and hover movement across the interface. */
+.stat-card,
+.analytics-panel,
+.history-card,
+.learning-card,
+.issue-card,
+.report-container {
+  animation: card-arrive .75s var(--ease) both;
+}
+
+.stat-card:nth-child(2),
+.learning-card:nth-child(2) { animation-delay: .08s; }
+.stat-card:nth-child(3) { animation-delay: .16s; }
+.stat-card:nth-child(4) { animation-delay: .24s; }
+
+.stat-card,
+.analytics-panel,
+.history-card,
+.learning-card,
+.issue-card {
+  transition: transform .35s var(--ease), box-shadow .35s ease, border-color .35s ease;
+}
+
+.stat-card:hover,
+.analytics-panel:hover,
+.history-card:hover,
+.learning-card:hover,
+.issue-card:hover {
+  transform: translateY(-4px);
+}
+
+.section-heading .eyebrow,
+.section-topline .eyebrow {
+  animation: eyebrow-glow 6s ease-in-out infinite;
+}
+
+.sidebar-mark,
+.empty-symbol,
+.contact-decoration {
+  animation: gentle-turn 18s linear infinite;
+}
+
+@keyframes editorial-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-3deg); }
+  50% { transform: translate3d(9px, -17px, 0) rotate(2deg); }
+}
+
+@keyframes editorial-drift-reverse {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(2deg); }
+  50% { transform: translate3d(-11px, 14px, 0) rotate(-2deg); }
+}
+
+@keyframes marquee-drift {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@keyframes card-arrive {
+  from { opacity: 0; transform: translateY(13px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes eyebrow-glow {
+  0%, 100% { opacity: .78; }
+  50% { opacity: 1; }
+}
+
+@keyframes gentle-turn {
+  from { rotate: 0deg; }
+  to { rotate: 360deg; }
+}
+
+/* Keep motion subtle and uncluttered on smaller screens. */
+@media (max-width: 900px) {
+  .float-word-one { left: 8%; top: 8%; }
+  .float-word-two { right: 1%; top: 58%; }
+  .float-word-three { left: 5%; bottom: 12%; }
+}
+
+@media (max-width: 650px) {
+  .hero-floating-words { opacity: .72; }
+  .float-word { padding: 7px 9px; font-size: 7px; letter-spacing: .1em; }
+  .float-word-one { top: 3%; left: auto; right: 2%; }
+  .float-word-two { top: 47%; right: 0; }
+  .float-word-three { bottom: 8%; left: 0; }
+  .editorial-marquee { padding: 13px 0; }
+  .editorial-marquee-track { gap: 24px; }
+  .editorial-marquee-track span { font-size: 8px; }
+}
+
+.app.reduced-motion .hero-floating-words,
+.app.reduced-motion .editorial-marquee-track {
+  animation: none !important;
+}
+
+.app.reduced-motion .float-word {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-floating-words,
+  .editorial-marquee-track,
+  .float-word,
+  .stat-card,
+  .analytics-panel,
+  .history-card,
+  .learning-card,
+  .issue-card,
+  .report-container,
+  .sidebar-mark,
+  .empty-symbol,
+  .contact-decoration {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* PORCHLIGHT — report tools
+   Uses the existing theme tokens and typography. */
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.upgrade-panel { margin: 28px 0; }
+.upgrade-panel h3 { font-size: clamp(22px, 2.4vw, 30px); }
+.upgrade-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 14px;
+  margin: 18px 0;
+}
+.upgrade-controls label {
+  display: grid;
+  gap: 7px;
+  flex: 1 1 180px;
+  min-width: 0;
+  font-size: .88rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.upgrade-controls input,
+.upgrade-controls select,
+.manual-task select {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  padding: 11px;
+  min-height: 44px;
+}
+.app select:focus-visible, .app progress:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+.upgrade-button {
+  min-height: 44px;
+  padding: 11px 16px;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.upgrade-button:hover { border-color: var(--gold); }
+.comparison-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+.comparison-group {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--gold);
+  padding: 16px;
+  border-radius: 5px;
+  background: var(--surface-2);
+}
+.comparison-group.improved { border-top-color: #56876a; }
+.comparison-group.regressed { border-top-color: #b56769; }
+.comparison-group > strong { font-size: 2rem; color: var(--ink); font-family: var(--display); }
+.comparison-group h4 { margin: 8px 0; }
+.comparison-group ul, .manual-rules ul { padding-left: 20px; }
+.comparison-group li, .manual-rules li { margin: 7px 0; overflow-wrap: anywhere; color: var(--ink-2); }
+.comparison-url { overflow-wrap: anywhere; }
+.manual-audit progress { width: 100%; height: 12px; accent-color: var(--plum); }
+.manual-task {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(130px, 190px);
+  gap: 16px;
+  align-items: center;
+  padding: 13px 0;
+  margin: 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--ink);
+}
+.manual-rules { margin-top: 22px; }
+.print-report { display: none; }
+@media (max-width: 720px) {
+  .comparison-grid { grid-template-columns: 1fr; }
+  .manual-task { grid-template-columns: 1fr; gap: 6px; }
+}
+/* Print only the dedicated full audit, regardless of the on-screen filters. */
+
+
+/* =====================================================
+   PORCHLIGHT — READABILITY & WORKSPACE REFINEMENT
+   Screen styles never affect the dedicated print report.
+===================================================== */
+@media screen {
+  .app {
+    --mono: 'Cascadia Code', Consolas, 'Liberation Mono', monospace;
+    --label-size: .875rem;
+    --support-size: .9375rem;
+    --sidebar-width: 274px;
+    --ambient-plum: rgba(151, 105, 161, .20);
+    --ambient-gold: rgba(207, 165, 104, .20);
+    --ambient-rose: rgba(196, 139, 155, .16);
+    --faint: #726673;
   }
 
-  .main-content {
-    width: 100%;
-    margin: 0;
+  .app.theme-dark {
+    --ambient-plum: rgba(164, 109, 191, .25);
+    --ambient-gold: rgba(187, 132, 66, .16);
+    --ambient-rose: rgba(157, 91, 128, .21);
+    --faint: #b4a6b2;
+  }
+
+  .app.text-large {
+    --label-size: 1rem;
+    --support-size: 1.0625rem;
+  }
+  .app.text-larger {
+    --label-size: 1.125rem;
+    --support-size: 1.1875rem;
+  }
+
+  /* Soft moving lights behind the page, not over the text.
+     The existing mouse spotlight remains a separate layer. */
+  .app::after {
+    content: '';
+    position: fixed;
+    inset: -15%;
+    z-index: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse at 22% 30%, var(--ambient-plum), transparent 49%),
+      radial-gradient(ellipse at 76% 20%, var(--ambient-gold), transparent 50%),
+      radial-gradient(ellipse at 65% 84%, var(--ambient-rose), transparent 52%);
+    animation: porchlight-ambient-drift 24s ease-in-out infinite alternate;
+    transform-origin: center;
+  }
+  @keyframes porchlight-ambient-drift {
+    0% { transform: translate3d(-4%, -3%, 0) scale(1); opacity: .75; }
+    50% { transform: translate3d(5%, 3%, 0) scale(1.12); opacity: .95; }
+    100% { transform: translate3d(1%, 6%, 0) scale(1.04); opacity: .8; }
+  }
+  .app.high-contrast::after,
+  .app.high-contrast::before {
+    display: none;
+  }
+  .app.reduced-motion::after {
+    animation: none;
+    transform: none;
+  }
+
+  .topbar-leading {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    min-width: 0;
+  }
+  .topbar { flex-wrap: wrap; padding-block: 12px; }
+  .app :is(button, select, a, input):focus-visible {
+    outline: 3px solid var(--plum);
+    outline-offset: 3px;
+  }
+  .sidebar .sidebar-nav a:focus-visible,
+  .sidebar .logo:focus-visible {
+    outline-color: #f1d4a1;
+  }
+
+  @media (min-width: 901px) {
+    .sidebar {
+      width: var(--sidebar-width);
+      height: 100vh;
+      min-height: 0;
+      padding: 30px 23px 24px;
+    }
+    .main-content {
+      width: calc(100% - var(--sidebar-width));
+      margin-left: var(--sidebar-width);
+    }
+    .sidebar-intro { margin-top: 42px; }
+    .sidebar-nav { margin-top: 22px; }
+    .sidebar-bottom { margin-top: auto; padding-top: 22px; }
+  }
+  @media (min-width: 901px) and (max-width: 1200px) {
+    .app { --sidebar-width: 240px; }
+    .sidebar { padding-inline: 19px; }
+    .topbar-leading { gap: 8px; }
+  }
+
+  /* Bold monospaced labels remain legible at all zoom / text settings. */
+  .app :is(
+    .eyebrow, .sidebar-kicker, .section-note, .topbar-edition,
+    .breadcrumb, .rule-id, .history-id, .node-label, .severity,
+    .common-issue-rank, .learning-number, .url-input-wrapper span,
+    .sidebar-nav a span, .logo small, .hero-art-caption span,
+    .editorial-marquee-track span
+  ) {
+    font-family: var(--mono);
+    font-size: var(--label-size) !important;
+    font-weight: 700;
+    letter-spacing: .035em;
+    line-height: 1.5;
+  }
+  .app :is(.eyebrow, .section-note, .rule-id, .history-id, .topbar-edition) {
+    color: var(--ink-2);
+  }
+  .app .sidebar :is(.sidebar-kicker, .logo small, .sidebar-nav a span) {
+    color: #f0d7b5;
+  }
+  .app .sidebar-nav a {
+    font-size: var(--support-size);
+    font-weight: 600;
+    line-height: 1.5;
+  }
+  .app .sidebar-bottom p { font-size: var(--support-size); }
+
+  .app :is(
+    .stat-caption, .stat-card p, .panel-heading p, .analytics-note,
+    .severity-analytics-card span, .severity-analytics-card small,
+    .common-issue-info strong, .common-issue-info span,
+    .common-issue-count span, .recent-chart-label strong,
+    .recent-chart-label span, .recent-chart-value,
+    .check-results-summary span, .history-date, .history-stats span,
+    .scanner-footnote p, .scanning-animation p, .learning-card p,
+    .footer-bottom p, .footer-bottom a, .preference-row p,
+    .audit-score-information small, .explanation-item p,
+    .issue-node > p, .report-container > a, .axe-doc-link,
+    .learning-card a, .contact-links a
+  ) {
+    font-size: var(--support-size) !important;
+    line-height: 1.65;
+  }
+
+  .app pre, .app pre code {
+    font-family: var(--mono);
+    font-size: var(--label-size);
+    font-weight: 500;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .app :is(.rule-id, .history-id, .section-note, .stat-caption, .topbar-edition, .recent-chart-label span) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* Theme and access controls: a strong visual distinction from mono labels. */
+  .app :is(.theme-toggle, .accessibility-toggle) {
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: var(--support-size) !important;
+    letter-spacing: .01em;
+    min-height: 44px;
+    padding: 10px 14px;
+    border-radius: 6px;
+    line-height: 1.35;
+    text-align: left;
+  }
+  .app .theme-toggle {
+    background: #443347;
+    color: #fff8ef;
+    border-color: #443347;
+  }
+  .app .theme-toggle span { color: #f2d6a6; }
+  .app.theme-dark .theme-toggle {
+    background: #eee3d5;
+    color: #382d35;
+    border-color: #eee3d5;
+  }
+  .app.theme-dark .theme-toggle span { color: #6d472c; }
+  .app .accessibility-toggle {
+    background: var(--surface);
+    color: var(--ink);
+    border-color: var(--border-strong);
+  }
+  .app .accessibility-toggle[aria-expanded="true"] {
+    border-color: var(--plum);
+    background: var(--surface-2);
+  }
+  .app .theme-toggle:hover { filter: brightness(1.12); color: #fff8ef; }
+  .app.theme-dark .theme-toggle:hover { color: #382d35; }
+  .app .accessibility-panel {
+    font-family: var(--mono);
+  }
+  .app .accessibility-panel h2 {
+    font-family: var(--mono);
+    font-weight: 700;
+    letter-spacing: -.035em;
+  }
+  .app .accessibility-panel .preference-row strong {
+    font-size: calc(var(--support-size) + 1px);
+  }
+  .app :is(
+    .history-refresh, .history-view-button, .reset-preferences,
+    .preference-row button, .upgrade-button, .upgrade-controls label,
+    .upgrade-controls input, .upgrade-controls select
+  ) {
+    font-size: var(--support-size) !important;
+    font-weight: 600;
+  }
+  .app.high-contrast :is(.theme-toggle, .accessibility-toggle, .sidebar-toggle) {
+    background: var(--surface);
+    color: var(--ink);
+    border: 2px solid currentColor;
+  }
+  .app.high-contrast .theme-toggle span { color: var(--ink); }
+
+  .footer-bottom { flex-wrap: wrap; gap: 16px; }
+  @media (max-width: 900px) {
+    .topbar { gap: 12px; }
+    .topbar-leading, .topbar-actions { width: 100%; justify-content: flex-start; }
+    .sidebar .sidebar-nav { min-width: 0; }
+  }
+  @media (max-width: 650px) {
+    .app .sidebar { padding: 18px 17px 13px; }
+      .app .topbar-actions { gap: 8px; }
+    .app :is(.theme-toggle, .accessibility-toggle) { max-width: 100%; font-size: var(--label-size) !important; }
+    .app .breadcrumb { font-size: var(--label-size) !important; gap: 7px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .app::after { animation: none; transform: none; }
+  }
+}
+
+/* =====================================================
+   COMPLETE A4 TECHNICAL REPORT
+===================================================== */
+
+
+/* =========================================================
+   PORCHLIGHT — SLIDING WORKSPACE & REFINED CONTROLS
+   A single persistent arrow controls the drawer. No top menu button.
+========================================================= */
+@media screen {
+  .app {
+    --sidebar-width: 274px;
+    --sidebar-speed: 420ms;
+    --hover-ink-glow: rgba(117, 75, 126, .34);
+    --hover-gold-glow: rgba(184, 139, 74, .42);
+  }
+  .app.theme-dark {
+    --hover-ink-glow: rgba(211, 165, 229, .45);
+    --hover-gold-glow: rgba(227, 187, 112, .46);
+  }
+
+  /* The sidebar remains mounted so the slide can animate.
+     Visibility, pointer events and keyboard focus are switched off on collapse. */
+  .app .sidebar {
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    width: var(--sidebar-width);
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 30px 23px 24px;
+    transform: translateX(0);
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 30 !important;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transition: transform var(--sidebar-speed) var(--ease),
+                opacity var(--sidebar-speed) var(--ease),
+                visibility 0s;
+  }
+  .app.sidebar-collapsed .sidebar {
+    transform: translateX(-100%);
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transition: transform var(--sidebar-speed) var(--ease),
+                opacity var(--sidebar-speed) var(--ease),
+                visibility 0s var(--sidebar-speed);
+  }
+
+  /* The edge arrow is a sibling of the drawer and never slides out of view. */
+  .app > .sidebar-edge-toggle {
+    position: fixed !important;
+    z-index: 70 !important;
+    top: 90px;
+    left: calc(var(--sidebar-width) - 21px);
+    width: 42px;
+    height: 46px;
+    min-width: 42px;
+    min-height: 46px;
+    display: grid;
+    place-items: center;
     padding: 0;
+    border: 1px solid rgba(204, 180, 140, .75);
+    border-radius: 50%;
+    color: #f8eddf;
+    background: #49364d;
+    box-shadow: 0 6px 22px rgba(49, 31, 50, .25);
+    cursor: pointer;
+    transition: left var(--sidebar-speed) var(--ease),
+                border-radius var(--sidebar-speed) var(--ease),
+                background .25s ease, box-shadow .25s ease;
+  }
+  .app.sidebar-collapsed > .sidebar-edge-toggle {
+    left: 0;
+    border-radius: 0 16px 16px 0;
+    border-left: 0;
+  }
+  .sidebar-chevron {
+    display: block;
+    width: 11px;
+    height: 11px;
+    margin-left: 4px;
+    border-left: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+    transition: transform var(--sidebar-speed) var(--ease), margin var(--sidebar-speed) var(--ease);
+  }
+  .sidebar-collapsed .sidebar-chevron {
+    transform: rotate(225deg);
+    margin-left: -4px;
+  }
+  .app > .sidebar-edge-toggle:hover {
+    background: #65486c;
+    box-shadow: 0 0 18px rgba(185, 132, 193, .57);
+  }
+  .app > .sidebar-edge-toggle:focus-visible {
+    outline: 3px solid #deba82;
+    outline-offset: 3px;
+  }
+  .app > .sidebar-scrim { display: none; }
+
+  /* Main workspace expands in sync with the sidebar. */
+  .app .main-content {
+    width: calc(100% - var(--sidebar-width));
+    max-width: none;
+    margin-left: var(--sidebar-width);
+    margin-right: 0;
+    min-width: 0;
+    transition: width var(--sidebar-speed) var(--ease),
+                margin-left var(--sidebar-speed) var(--ease);
+  }
+  .app.sidebar-collapsed .main-content {
+    width: 100%;
+    max-width: none;
+    margin-left: 0;
+    margin-right: 0;
+    padding-left: max(64px, 6.2%);
+    padding-right: max(28px, 6.2%);
+  }
+
+  /* Wordmark appears only when the sidebar is closed. */
+  .app .topbar {
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .expanded-wordmark {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    width: fit-content;
+    text-decoration: none;
+    color: var(--ink) !important;
+    animation: wordmark-enter .45s var(--ease) both;
+  }
+  .expanded-wordmark .wordmark-name {
+    font-family: var(--display);
+    font-size: clamp(30px, 4.15vw, 62px);
+    font-weight: 600;
+    letter-spacing: .075em;
+    line-height: 1.03;
+    white-space: nowrap;
+  }
+  .expanded-wordmark .wordmark-name > span { color: var(--gold); }
+  .expanded-wordmark small {
+    display: block;
+    margin-top: 7px;
+    font: 700 var(--label-size)/1.4 var(--mono);
+    color: var(--ink-2);
+    letter-spacing: .14em;
+  }
+  .app.sidebar-collapsed .topbar { min-height: 110px; padding-block: 19px; }
+  .app.sidebar-collapsed .topbar-leading { flex: 1 1 auto; }
+  .app.sidebar-collapsed .topbar-actions { flex: 0 1 auto; }
+  @keyframes wordmark-enter {
+    from { opacity: 0; translate: -8px 0; }
+    to { opacity: 1; translate: 0 0; }
+  }
+
+  /* One visual family for technical labels, mode switch and access controls. */
+  .app :is(.theme-toggle, .accessibility-toggle) {
+    font-family: var(--mono) !important;
+    font-size: var(--label-size) !important;
+    font-weight: 700;
+    line-height: 1.42;
+    letter-spacing: .015em;
+    min-height: 46px;
+    border-radius: 8px;
+  }
+  .app .theme-toggle,
+  .app.theme-dark .theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 8px 11px;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--border-strong);
+    white-space: nowrap;
+    filter: none;
+  }
+  .app .theme-toggle .theme-mode-label {
+    font-family: var(--mono);
+    font-size: var(--label-size);
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .app:not(.theme-dark) .theme-toggle .light-label,
+  .app.theme-dark .theme-toggle .dark-label {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .app .theme-toggle .theme-switch-track {
+    display: block;
+    flex: none;
+    width: 48px;
+    height: 26px;
+    position: relative;
+    border-radius: 100px;
+    border: 1px solid var(--border-strong);
+    background: #e9d9be;
+    transition: background .3s ease;
+  }
+  .app.theme-dark .theme-toggle .theme-switch-track {
+    background: #574262;
+    border-color: #a088ad;
+  }
+  .app .theme-toggle .theme-switch-thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 20px;
+    height: 20px;
+    display: grid;
+    place-items: center;
+    background: #fffdf7;
+    color: #75502f;
+    border-radius: 50%;
+    box-shadow: 0 1px 4px #392a3e35;
+    font: 700 13px/1 Arial,sans-serif;
+    transform: translateX(0);
+    transition: transform .3s var(--ease), background .3s ease;
+  }
+  .app.theme-dark .theme-toggle .theme-switch-thumb {
+    transform: translateX(22px);
+    background: #e9d7ed;
+    color: #3d2949;
+  }
+  .app .theme-toggle:hover,
+  .app.theme-dark .theme-toggle:hover {
+    color: var(--ink);
+    border-color: var(--gold);
+    filter: none;
+  }
+  .app .accessibility-toggle {
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+  }
+  .app .accessibility-toggle > span { color: var(--plum); }
+  .app .accessibility-panel,
+  .app .accessibility-panel :is(h2,button, label, strong, p) {
+    font-family: var(--mono) !important;
+  }
+  .app .accessibility-panel h2 {
+    font-size: clamp(19px, 2vw, 26px);
+    font-weight: 700;
+    letter-spacing: -.035em;
+  }
+  .app .accessibility-panel p {
+    font-size: var(--support-size) !important;
+    line-height: 1.65;
+  }
+  .app .accessibility-panel button { font-weight: 700; }
+
+  /* Elegant lift and glow on the text itself, with no layout reflow. */
+  @media (hover: hover) and (pointer: fine) {
+    .app:not(.reduced-motion):not(.high-contrast) :is(
+      .hero-copy h1, .section-heading h2, .panel-heading h3,
+      .stat-card h3, .issue-card > h3, .learning-card h3,
+      .logo, .expanded-wordmark, .footer-logo, .eyebrow, .rule-id,
+      .history-id, .stat-caption, .sidebar-nav a
+    ) {
+      transition: color .22s ease, text-shadow .28s ease, translate .28s var(--ease);
+    }
+    .app:not(.reduced-motion):not(.high-contrast) :is(
+      .hero-copy h1, .section-heading h2, .panel-heading h3,
+      .stat-card h3, .issue-card > h3, .learning-card h3,
+      .logo, .expanded-wordmark, .footer-logo, .eyebrow, .rule-id,
+      .history-id, .stat-caption, .sidebar-nav a
+    ):hover {
+      translate: 0 -2px;
+      text-shadow: 0 0 16px var(--hover-ink-glow), 0 1px 5px var(--hover-gold-glow);
+    }
+    .app:not(.reduced-motion):not(.high-contrast) :is(
+      .main-content p, .explanation-item strong, .history-info h3
+    ):hover {
+      text-shadow: 0 0 10px var(--hover-ink-glow);
+    }
+    .app:not(.reduced-motion):not(.high-contrast) :is(
+      .theme-toggle, .accessibility-toggle, .upgrade-button, .scan-button,
+      .history-view-button, .sidebar-edge-toggle
+    ):hover {
+      translate: 0 -2px;
+      text-shadow: 0 0 9px var(--hover-gold-glow);
+      box-shadow: 0 4px 18px var(--hover-ink-glow);
+    }
+  }
+
+  @media (min-width: 901px) and (max-width: 1200px) {
+    .app { --sidebar-width: 244px; }
+    .app .sidebar { padding-inline: 19px; }
+  }
+  @media (max-width: 900px) {
+    .app { --sidebar-width: min(82vw, 280px); }
+    /* Small screens use an overlay drawer; the content stays full width. */
+    .app .main-content,
+    .app.sidebar-collapsed .main-content {
+      width: 100%;
+      margin-inline: 0;
+      padding-inline: clamp(18px, 5vw, 40px);
+    }
+    .app .sidebar-nav {
+      display: grid;
+      width: 100%;
+      gap: 7px;
+      margin-top: 22px;
+      overflow-x: visible;
+    }
+    .app .sidebar-nav a { flex-shrink: 1; }
+    .app .sidebar-nav a span { display: inline; }
+    .app .sidebar-intro { display: block; margin-top: 36px; }
+    .app .sidebar-bottom { display: block; margin-top: auto; }
+    .app .sidebar .logo { font-size: 26px; }
+    .app > .sidebar-edge-toggle { top: 25px; }
+    .app > .sidebar-scrim {
+      display: block;
+      position: fixed !important;
+      z-index: 25 !important;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      padding: 0;
+      border: 0;
+      background: rgba(31, 20, 34, .42);
+      cursor: pointer;
+    }
+    .app .topbar-leading,
+    .app.sidebar-collapsed .topbar-leading {
+      flex: 1 1 100%;
+      width: 100%;
+      padding-left: 38px;
+    }
+    .app .topbar-actions,
+    .app.sidebar-collapsed .topbar-actions {
+      flex: 1 1 100%;
+      width: 100%;
+      justify-content: flex-start;
+    }
+    .expanded-wordmark .wordmark-name { font-size: clamp(25px, 5.6vw, 43px); letter-spacing: .03em; }
+    .expanded-wordmark small { font-size: var(--label-size); letter-spacing: .06em; }
+  }
+  @media (max-width: 400px) {
+    .app .topbar-leading { padding-left: 34px; }
+    .app .expanded-wordmark .wordmark-name { font-size: clamp(21px, 6.2vw, 30px); }
+    .app .theme-toggle { gap: 6px; padding-inline: 8px; }
+  }
+
+  .app.high-contrast > .sidebar-edge-toggle {
+    background: var(--surface);
+    color: var(--ink);
+    border: 2px solid var(--ink);
+    box-shadow: none;
+  }
+  .app.reduced-motion :is(.sidebar, .main-content, .sidebar-edge-toggle, .sidebar-chevron, .theme-switch-thumb, .expanded-wordmark) {
+    transition: none !important;
+    animation: none !important;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .app :is(.sidebar, .main-content, .sidebar-edge-toggle, .sidebar-chevron, .theme-switch-thumb, .expanded-wordmark) {
+      transition: none !important;
+      animation: none !important;
+    }
+    .app :is(.hero-copy h1, .section-heading h2, .panel-heading h3, .stat-card h3, .issue-card > h3, .learning-card h3, .logo, .expanded-wordmark, .footer-logo, .eyebrow, .rule-id, .history-id, .stat-caption, .sidebar-nav a, .theme-toggle, .accessibility-toggle, .upgrade-button, .scan-button, .history-view-button, .sidebar-edge-toggle):hover {
+      translate: none !important;
+    }
+  }
+}
+
+
+
+/* =========================================================
+   PORCHLIGHT — PERSISTENT GRADIENT & RESPONSIVE TEXT GLOW
+   Only affects the screen; the professional PDF is unchanged.
+========================================================= */
+@media screen {
+  /* A permanent base tint means the page never falls back to plain white.
+     The fixed attachment gives the same gradient while scrolling. */
+  .app {
+    --page-gradient: linear-gradient(125deg,
+      #f9eee1 0%, #ead8e9 36%, #f3e1cd 70%, #eee0ea 100%);
+    --ambient-plum: rgba(148, 92, 164, .34);
+    --ambient-gold: rgba(212, 165, 91, .34);
+    --ambient-rose: rgba(193, 116, 150, .25);
+    --text-glow-near: rgba(116, 75, 134, .37);
+    --text-glow-far: rgba(187, 132, 71, .50);
+    background-color: var(--bg);
+    background-image: var(--page-gradient);
+    background-size: cover;
+    background-attachment: fixed;
+    background-repeat: no-repeat;
+  }
+  .app.theme-dark {
+    --page-gradient: linear-gradient(125deg,
+      #1c1721 0%, #382844 36%, #302327 70%, #2b1f38 100%);
+    --ambient-plum: rgba(164, 101, 190, .32);
+    --ambient-gold: rgba(193, 132, 66, .25);
+    --ambient-rose: rgba(166, 95, 140, .25);
+    --text-glow-near: rgba(234, 192, 250, .52);
+    --text-glow-far: rgba(245, 194, 113, .40);
+  }
+
+  /* Continuous, mouse-independent ambient light.
+     The negative stacking layer is above the app's base gradient but behind
+     the original mouse spotlight, cards, navigation and text. */
+  .app::after {
+    content: '';
+    position: fixed;
+    inset: -18%;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse at 18% 27%, var(--ambient-plum) 0%, transparent 57%),
+      radial-gradient(ellipse at 84% 35%, var(--ambient-gold) 0%, transparent 60%),
+      radial-gradient(ellipse at 56% 88%, var(--ambient-rose) 0%, transparent 57%);
+    opacity: .9;
+    transform-origin: center;
+    animation: porchlight-infinite-light 18s ease-in-out infinite alternate;
+  }
+  @keyframes porchlight-infinite-light {
+    0% { transform: translate3d(-6%, -3%, 0) scale(1.03); opacity: .85; }
+    50% { transform: translate3d(5%, 4%, 0) scale(1.14); opacity: 1; }
+    100% { transform: translate3d(-2%, 7%, 0) scale(1.06); opacity: .9; }
+  }
+
+  /* Surface text remains readable and the independent mouse spotlight
+     stays visible over the slow background glow. */
+  .app::before {
+    z-index: 0;
+    opacity: 1;
+    background: radial-gradient(
+      490px circle at var(--pointer-x, 50%) var(--pointer-y, 20%),
+      rgba(135, 81, 145, .24) 0%,
+      rgba(201, 150, 88, .15) 38%,
+      transparent 73%
+    );
+  }
+  .app.theme-dark::before {
+    background: radial-gradient(
+      530px circle at var(--pointer-x, 50%) var(--pointer-y, 20%),
+      rgba(183, 122, 207, .25) 0%,
+      rgba(219, 168, 102, .14) 38%,
+      transparent 73%
+    );
+  }
+
+  /* The high-contrast preference is intentionally free of decorative tint. */
+  .app.high-contrast {
+    background-image: none;
+    background-color: var(--bg);
+  }
+  .app.high-contrast::before,
+  .app.high-contrast::after,
+  .app.high-contrast .cursor-trail-layer { display: none !important; }
+
+  /* Hide ornamental moving elements, not just freeze their keyframes.
+     The sun graphic remains as a still image to preserve the hero layout. */
+  .app.reduced-motion :is(
+    .hero-floating-words, .editorial-marquee, .hero-orbit, .hero-star,
+    .sidebar-mark, .contact-decoration, .cursor-trail-layer
+  ) {
+    display: none !important;
+  }
+  .app.reduced-motion::before { display: none !important; }
+  .app.reduced-motion::after {
+    animation: none !important;
+    transform: none;
+    opacity: .9;
+  }
+
+  /* Hover feedback is intentionally visible on headings, small labels,
+     paragraph text, links and controls. Using any-hover also supports
+     a mouse connected to a touch-capable device. */
+  @media (any-hover: hover) {
+    .app:not(.high-contrast) .main-content :is(
+      h1, h2, h3, h4, p, .eyebrow, .stat-caption, .rule-id,
+      .history-id, .section-note, .node-label, .history-date,
+      .explanation-item strong
+    ),
+    .app:not(.high-contrast) :is(.logo, .expanded-wordmark, .sidebar-nav a, .footer-logo) {
+      transition: color .22s ease, text-shadow .25s ease,
+                  transform .25s var(--ease), translate .22s var(--ease);
+      transform-origin: left center;
+    }
+
+    /* A crisp change of colour and an unmistakable two-layer glow. */
+    .app:not(.high-contrast) .main-content :is(
+      h1, h2, h3, h4, p, .eyebrow, .stat-caption, .rule-id,
+      .history-id, .section-note, .node-label, .history-date,
+      .explanation-item strong
+    ):hover {
+      color: var(--plum);
+      text-shadow: 0 0 6px var(--text-glow-near),
+                   0 0 18px var(--text-glow-far);
+    }
+    .app:not(.high-contrast) .hero-copy h1:hover em {
+      text-shadow: 0 0 8px var(--text-glow-near), 0 0 22px var(--text-glow-far);
+    }
+
+    /* Featured cards and the plum contact panel always retain light text. */
+    .app:not(.high-contrast) .main-content :is(.contact-section, .stat-featured) :is(
+      h1, h2, h3, h4, p, .eyebrow, .stat-caption, strong
+    ):hover {
+      color: #fff8ef !important;
+      text-shadow: 0 0 8px rgba(252, 231, 204, .5), 0 0 18px rgba(215, 166, 220, .45);
+    }
+
+    /* Text pop uses transforms rather than font-size changes; no reflow. */
+    .app:not(.reduced-motion):not(.high-contrast) .main-content :is(
+      h1, h2, h3, h4, .eyebrow, .stat-caption,
+      .history-id, .rule-id, .section-note
+    ):hover {
+      translate: none;
+      transform: translate3d(0, -3px, 0) scale(1.035);
+    }
+    .app:not(.reduced-motion):not(.high-contrast) .main-content p:hover {
+      translate: none;
+      transform: translate3d(0, -2px, 0) scale(1.014);
+    }
+
+    .app:not(.high-contrast) :is(
+      .logo, .expanded-wordmark, .sidebar-nav a, .footer-logo,
+      .main-content a, .main-content button, .sidebar-edge-toggle
+    ):hover {
+      text-shadow: 0 0 7px var(--text-glow-near), 0 0 15px var(--text-glow-far);
+    }
+    .app:not(.reduced-motion):not(.high-contrast) :is(
+      .logo, .expanded-wordmark, .footer-logo
+    ):hover {
+      transform: scale(1.035);
+      translate: 0 -2px;
+    }
+    .app:not(.reduced-motion):not(.high-contrast) .main-content :is(
+      .theme-toggle, .accessibility-toggle, .upgrade-button,
+      .scan-button, .history-view-button, .hero-link
+    ):hover {
+      translate: 0 -3px;
+      box-shadow: 0 3px 20px var(--text-glow-near);
+    }
+
+    /* Feedback remains instantly perceptible in reduced-motion mode;
+       only the motion is removed, not the hover colour/glow. */
+    .app.reduced-motion :is(
+      h1, h2, h3, h4, p, .eyebrow, .stat-caption, .rule-id,
+      .history-id, .section-note, .logo, .expanded-wordmark,
+      .footer-logo, .sidebar-nav a, .main-content a, .main-content button
+    ):hover {
+      transform: none !important;
+      translate: none !important;
+      scale: none !important;
+      transition: none !important;
+    }
+  }
+
+  .app.reduced-motion :is(.stat-card, .analytics-panel, .history-card, .learning-card, .issue-card):hover {
+    transform: none !important;
+    translate: none !important;
+  }
+
+  /* Respect the operating system setting even if the user previously
+     saved an explicit preference in Porchlight. */
+  @media (prefers-reduced-motion: reduce) {
+    .app :is(
+      .hero-floating-words, .editorial-marquee, .hero-orbit, .hero-star,
+      .sidebar-mark, .contact-decoration, .cursor-trail-layer
+    ) { display: none !important; }
+    .app::before { display: none !important; }
+    .app::after {
+      animation: none !important;
+      transform: none;
+      opacity: .9;
+    }
+    .app :is(.stat-card, .analytics-panel, .history-card, .learning-card, .issue-card):hover {
+      transform: none !important;
+      translate: none !important;
+    }
+    .app :is(
+      h1, h2, h3, h4, p, .eyebrow, .stat-caption, .rule-id,
+      .history-id, .section-note, .logo, .expanded-wordmark,
+      .footer-logo, .sidebar-nav a, .main-content a, .main-content button
+    ):hover {
+      transform: none !important;
+      translate: none !important;
+      scale: none !important;
+      transition: none !important;
+    }
+  }
+}
+
+
+/* ============================================================
+   PART 2 — A4 PDF REPORT
+   Separate from the dashboard: no sidebar, gradients, animations,
+   dark-mode colours or screen-size rules can affect this layout.
+   ============================================================ */
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 15mm;
+  }
+
+  /* Vite's default index.css may centre the app or set a minimum width. */
+  html, body, #root {
+    display: block !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+    color: #202029 !important;
   }
 
   .app {
-    color: #000;
-    background: #fff;
+    display: none !important;
   }
 
-  .issue-card,
-  .report-container {
+  .print-report {
+    display: block !important;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    color: #202029;
+    background: #fff;
+    font: 10.5pt/1.42 Arial, sans-serif;
+    text-align: left;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    overflow-wrap: anywhere;
+  }
+
+  .print-report *, .print-report *::before, .print-report *::after {
+    box-sizing: border-box;
+    animation: none !important;
+    transition: none !important;
+    text-shadow: none !important;
+    box-shadow: none !important;
+  }
+
+  .print-report h1, .print-report h2, .print-report h3, .print-report h4 {
+    color: #3e2a45;
+    line-height: 1.22;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .print-report h1 {
+    font: bold 27pt/1.1 Georgia, serif;
+    margin: 14pt 0 5pt;
+  }
+
+  .print-report h2 {
+    font: bold 17pt/1.2 Georgia, serif;
+    margin: 16pt 0 7pt;
+    padding-bottom: 5pt;
+    border-bottom: 1pt solid #c9b5ca;
+  }
+
+  .print-report h3 {
+    font-size: 13pt;
+    margin: 12pt 0 5pt;
+  }
+
+  .print-report h4 {
+    font-size: 10.5pt;
+    margin: 9pt 0 3pt;
+  }
+
+  .print-report p {
+    margin: 0 0 7pt;
+    orphans: 2;
+    widows: 2;
+  }
+
+  /* A new page is used only for the major report chapters. */
+  .print-report .pdf-new-page {
+    break-before: page;
+    page-break-before: always;
+    margin-top: 0;
+  }
+
+  .pdf-header {
+    border-bottom: 2pt solid #b19463;
+    padding-bottom: 7pt;
+    margin-bottom: 6pt;
+  }
+
+  .pdf-header strong {
+    font: bold 17pt Georgia, serif;
+    color: #49324e;
+    margin-right: 12pt;
+  }
+
+  .pdf-header span {
+    font: bold 8pt Arial, sans-serif;
+    color: #66513e;
+    letter-spacing: .6pt;
+  }
+
+  .pdf-lead {
+    color: #685a69;
+    font-size: 11pt;
+  }
+
+  /* Use tables for alignment: reliable across printed pages. */
+  .print-report table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 10pt;
+    margin: 7pt 0 10pt;
+  }
+
+  .print-report th, .print-report td {
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+    padding: 5pt 6pt;
+    border: .6pt solid #d9cfdc;
+  }
+
+  .print-report thead {
+    display: table-header-group;
+  }
+
+  .print-report thead th {
+    background: #ebe3ed;
+    color: #3e2a45;
+  }
+
+  .print-report tr {
     break-inside: avoid;
-    box-shadow: none;
+    page-break-inside: avoid;
+  }
+
+  .pdf-meta th {
+    width: 27%;
+    background: #f4eff5;
+  }
+
+  .pdf-meta {
+    break-inside: avoid;
+  }
+
+  .pdf-kpis {
+    break-inside: avoid;
+  }
+
+  .pdf-kpis td {
+    width: 33.333%;
+    background: #f4eff5;
+    border-top: 3pt solid #82638b;
+    padding: 8pt;
+  }
+
+  .pdf-kpis span {
+    display: block;
+    font-weight: bold;
+    color: #59435e;
+  }
+
+  .pdf-kpis strong {
+    display: block;
+    font: bold 23pt Georgia, serif;
+    margin-top: 4pt;
+    color: #3e2a45;
+  }
+
+  /* Horizontal charts: exact counts and percentages are always printed. */
+  .pdf-chart caption {
+    font-weight: bold;
+    text-align: left;
+    color: #49324e;
+    padding: 2pt 0 4pt;
+    break-after: avoid;
+  }
+
+  .pdf-chart-name { width: 31%; }
+  .pdf-chart-value { width: 19%; }
+
+  .pdf-chart th, .pdf-chart td {
+    border: none;
+    border-bottom: .5pt solid #e4dce6;
+    vertical-align: middle;
+    padding: 3pt 4pt;
+    font-size: 9.5pt;
+  }
+
+  .pdf-chart .pdf-number {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pdf-track {
+    width: 100%;
+    height: 8pt;
+    background: #efeaf1;
+    border: .5pt solid #d8cedb;
+  }
+
+  .pdf-fill {
+    height: 100%;
+  }
+
+  .pdf-note, .pdf-fix {
+    border-left: 3pt solid #b19463;
+    background: #f7f2e7;
+    padding: 7pt 9pt;
+    margin: 9pt 0;
+    break-inside: avoid;
+  }
+
+  .pdf-plan th:first-child { width: 23%; }
+  .pdf-plan th:last-child { width: 22%; }
+  .pdf-checklist th:last-child { width: 28%; }
+
+  /* Technical findings can span pages; only the small labels stay together. */
+  .pdf-issue {
+    margin: 15pt 0 19pt;
+    padding-top: 8pt;
+    border-top: 1.5pt solid #bda9c1;
+    break-inside: auto;
+  }
+
+  .pdf-finding-label {
+    font-size: 9pt;
+    font-weight: bold;
+    color: #65576a;
+    break-after: avoid;
+  }
+
+  .pdf-badge {
+    display: inline-block;
+    font-size: 9pt;
+    font-weight: bold;
+    padding: 2pt 5pt;
+    margin-right: 5pt;
+    border: .5pt solid currentColor;
+  }
+
+  .pdf-badge.critical { color: #8a2034; background: #f9e5e9; }
+  .pdf-badge.serious { color: #8b3c19; background: #faeadd; }
+  .pdf-badge.moderate { color: #70530d; background: #f9f0d4; }
+  .pdf-badge.minor { color: #594179; background: #efe7f5; }
+  .pdf-badge.unknown { color: #454b54; background: #eeeff1; }
+
+  .pdf-detail {
+    font-size: 9.5pt;
+    color: #5c5060;
+    overflow-wrap: anywhere;
+  }
+
+  .pdf-fix {
+    background: #edf5ef;
+    border-left-color: #28704e;
+  }
+
+  .pdf-fix h4 { margin-top: 0; }
+  .pdf-fix p { margin-bottom: 0; }
+
+  /* Long captured HTML wraps instead of overflowing or being cut off.
+     Avoid keeping a whole code block together: some are longer than a page. */
+  .pdf-code {
+    margin: 7pt 0 9pt;
+    break-inside: auto;
+  }
+
+  .pdf-code h4 {
+    padding: 4pt 6pt;
+    margin: 0;
+    background: #e9e1ed;
+    font: bold 9pt Arial, sans-serif;
+    break-after: avoid;
+  }
+
+  .print-report pre {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    margin: 0;
+    padding: 6pt;
+    border: .6pt solid #d9cfdc;
+    background: #f7f4f8;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    font: 9pt/1.4 Consolas, 'Courier New', monospace;
+    color: #29242c;
+    break-inside: auto;
+    orphans: 2;
+    widows: 2;
+  }
+
+  .print-report pre code {
+    font: inherit;
+    color: inherit;
+    white-space: inherit;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .pdf-code.bad h4 { background: #f6dce2; color: #842e3d; }
+  .pdf-code.bad pre { background: #fff3f4; }
+  .pdf-code.good h4 { background: #dceee2; color: #25583e; }
+  .pdf-code.good pre { background: #f0f8f2; }
+
+  .pdf-node {
+    margin: 10pt 0;
+    padding-left: 8pt;
+    border-left: 1.5pt solid #c4b4c8;
+    break-inside: auto;
+  }
+
+  .pdf-manual-item {
+    border-left: 2pt solid #b19463;
+    padding: 4pt 7pt;
+    margin: 6pt 0;
+  }
+
+  .pdf-footer {
+    border-top: 2pt solid #b19463;
+    padding-top: 8pt;
+    margin-top: 15pt;
+    color: #49324e;
+    break-inside: avoid;
+  }
+  .app a.skip-link:not(:focus-visible) {
+  visibility: hidden !important;
+  position: absolute !important;
+  opacity: 0 !important;
+  }
+  @media screen {
+  .app:not(.high-contrast)::after {
+    filter: opacity(0.45);
+  }
   }
 }
