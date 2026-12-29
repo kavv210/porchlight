@@ -12,7 +12,6 @@ const { chromium } = require('playwright');
 const AxeBuilder = require('@axe-core/playwright').default;
 const dns = require('node:dns').promises;
 const net = require('node:net');
-const { timingSafeEqual } = require('node:crypto');
 
 const {
     saveScan,
@@ -317,7 +316,7 @@ app.get('/health', (req, res) => {
         success: true,
         message: 'Porchlight backend is healthy',
         visualEvidenceVersion: 2,
-        historyControlsVersion: 1
+        historyControlsVersion: 2
     });
 });
 
@@ -351,33 +350,17 @@ app.get('/api/history', (req, res) => {
 });
 
 
-// Clear history: local development is allowed only from loopback.
-// Shared production history requires an owner-only secret on Render.
+// Clear history is restricted to local development. Hosted history is read-only.
 app.delete('/api/history', (req, res) => {
     res.set('Cache-Control', 'no-store');
     const localRequest = ['127.0.0.1', '::1', '::ffff:127.0.0.1']
         .includes(req.socket.remoteAddress);
 
     if (isProduction || !localRequest) {
-        const configuredKey = process.env.HISTORY_ADMIN_TOKEN || '';
-        const authorization = req.get('Authorization') || '';
-        const receivedKey = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
-        const expected = Buffer.from(configuredKey);
-        const received = Buffer.from(receivedKey);
-
-        if (configuredKey.length < 24) {
-            return res.status(403).json({
-                success: false,
-                message: 'History clearing is disabled on this server until the owner configures HISTORY_ADMIN_TOKEN.'
-            });
-        }
-
-        if (expected.length !== received.length || !timingSafeEqual(expected, received)) {
-            return res.status(403).json({
-                success: false,
-                message: 'Incorrect or missing history administration key.'
-            });
-        }
+        return res.status(403).json({
+            success: false,
+            message: 'Clearing saved audits is available only on localhost in development.'
+        });
     }
 
     // Do not race a scan that is about to write a new history row.

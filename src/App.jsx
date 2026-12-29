@@ -9,8 +9,8 @@ const API_BASE = (
     : (import.meta.env.VITE_API_URL || 'http://localhost:3001')
 ).replace(/\/$/, '')
 
-// Local development can clear local history without a hosted administration key.
-const API_IS_LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(
+// Show deletion only in local development. Hosted archives remain read-only.
+const CAN_CLEAR_HISTORY = import.meta.env.DEV && ['localhost', '127.0.0.1', '[::1]'].includes(
   new URL(API_BASE, window.location.origin).hostname
 )
 const INITIAL_HISTORY_LIMIT = 5
@@ -726,7 +726,6 @@ function App() {
   const [historyError, setHistoryError] = useState('')
   const [showClearConfirmation, setShowClearConfirmation] = useState(false)
   const [isClearingHistory, setIsClearingHistory] = useState(false)
-  const [historyAdminKey, setHistoryAdminKey] = useState('')
   const [clearHistoryMessage, setClearHistoryMessage] = useState('')
   const [clearHistoryError, setClearHistoryError] = useState('')
   const historyRequestVersion = useRef(0)
@@ -830,22 +829,11 @@ function App() {
 
   function cancelClearHistory() {
     setShowClearConfirmation(false)
-    setHistoryAdminKey('')
     setClearHistoryError('')
   }
 
   async function clearHistory() {
-    if (isScanning || isHistoryLoading || clearingHistoryRef.current) return
-
-    // A hosted key is sent only to an HTTPS API. Never persist it in localStorage.
-    if (!API_IS_LOCAL && new URL(API_BASE, window.location.origin).protocol !== 'https:') {
-      setClearHistoryError('Use an HTTPS backend to clear hosted history.')
-      return
-    }
-    if (!API_IS_LOCAL && !historyAdminKey.trim()) {
-      setClearHistoryError('Enter your history administration key first.')
-      return
-    }
+    if (!CAN_CLEAR_HISTORY || isScanning || isHistoryLoading || clearingHistoryRef.current) return
 
     clearingHistoryRef.current = true
     setIsClearingHistory(true)
@@ -856,8 +844,7 @@ function App() {
     try {
       const response = await fetch(`${API_BASE}/api/history`, {
         method: 'DELETE',
-        redirect: 'error',
-        headers: API_IS_LOCAL ? {} : { Authorization: 'Bearer ' + historyAdminKey }
+        redirect: 'error'
       })
       const data = await readApiResponse(response)
       if (!response.ok || !data.success || !Number.isInteger(data.deleted)) {
@@ -871,7 +858,6 @@ function App() {
     } catch (error) {
       setClearHistoryError(error.message || 'Could not clear saved audits.')
     } finally {
-      setHistoryAdminKey('')
       setIsClearingHistory(false)
       clearingHistoryRef.current = false
     }
@@ -1850,6 +1836,7 @@ function App() {
               <h2>Every audit, remembered.</h2>
             </div>
 
+            {CAN_CLEAR_HISTORY && (
             <button
               type="button"
               className="history-refresh history-clear-button"
@@ -1864,26 +1851,19 @@ function App() {
             >
               Clear history
             </button>
+            )}
           </div>
 
           <p className="section-description">
             Revisit earlier reports and follow your website's progress.
           </p>
 
+          {CAN_CLEAR_HISTORY && (
           <div id="history-clear-confirmation" hidden={!showClearConfirmation} className="history-clear-confirmation">
             {showClearConfirmation && <>
               <h3>Clear all saved audits?</h3>
               <p>This permanently deletes every saved audit in this database, including older audits.
                 Your current open report remains available until you start another scan.</p>
-              {!API_IS_LOCAL && (
-                <label className="history-admin-label">
-                  History administration key
-                  <input type="password" autoComplete="off"
-                    value={historyAdminKey} maxLength={256}
-                    onChange={event => setHistoryAdminKey(event.target.value)}
-                    disabled={isClearingHistory} />
-                </label>
-              )}
               {clearHistoryError && <p className="history-error" role="alert">{clearHistoryError}</p>}
               <div className="history-clear-actions">
                 <button type="button" className="upgrade-button" onClick={cancelClearHistory}
@@ -1895,6 +1875,7 @@ function App() {
               </div>
             </>}
           </div>
+          )}
           {clearHistoryMessage && <p className="history-clear-success" role="status">{clearHistoryMessage}</p>}
 
           {historyError && (
