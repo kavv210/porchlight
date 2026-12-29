@@ -1,11 +1,19 @@
 import { useState, useEffect, useRef } from 'react'
 import './App.css'
+import './HistoryControls.css'
+import VisualEvidence from './VisualEvidence'
 import { getIssueExplanation } from './data/accessibilityRules'
 const API_BASE = (
   import.meta.env.DEV
     ? (import.meta.env.VITE_LOCAL_API_URL || 'http://localhost:3001')
     : (import.meta.env.VITE_API_URL || 'http://localhost:3001')
 ).replace(/\/$/, '')
+
+// Local development can clear local history without a hosted administration key.
+const API_IS_LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(
+  new URL(API_BASE, window.location.origin).hostname
+)
+const INITIAL_HISTORY_LIMIT = 5
 
 // Read API responses safely. Some hosting errors are HTML/plain text rather than JSON.
 async function readApiResponse(response) {
@@ -60,47 +68,164 @@ function compareRules(before, after) {
   ]
 }
 
-function ScanComparison({ history, formatDate }) {
+function buildComparisonPages(history) {
+  const pages = new Map()
+  for (const scan of history) {
+    const id = Number(scan.id ?? scan.scanId)
+    const page = comparableUrl(scan.website)
+    if (!page || !Number.isSafeInteger(id) || id <= 0) continue
+    if (!pages.has(page)) pages.set(page, [])
+    const scans = pages.get(page)
+    if (!scans.some(item => item.id === id)) scans.push({ ...scan, id })
+  }
+  for (const scans of pages.values()) scans.sort((a, b) => b.id - a.id)
+  return pages
+}
+
+async function getComparisonReport(id, signal) {
+  const response = await fetch(`${API_BASE}/api/history/${id}`, { cache: 'no-store', signal })
+  const data = await readApiResponse(response)
+  if (!response.ok || !data.success || !Array.isArray(data.scan?.violations)) {
+    throw new Error(data.message || 'Could not load the full audit.')
+  }
+  return data.scan
+}
+
+function ScanComparison({ history, formatDate, onScanAgain, isHistoryLoading, historyError, onRefresh }) {
+  const [selectedPage, setSelectedPage] = useState('')
   const [newId, setNewId] = useState('')
   const [oldId, setOldId] = useState('')
-  const eligible = history.filter(scan => Array.isArray(scan.violations) &&
-    history.some(other => other.id < scan.id && comparableUrl(scan.website) &&
-      comparableUrl(other.website) === comparableUrl(scan.website) && Array.isArray(other.violations)))
+  const [details, setDetails] = useState({})
+  const [loadError, setLoadError] = useState('')
+  const [retry, setRetry] = useState(0)
+
+  const pages = buildComparisonPages(history)
+  const page = pages.has(selectedPage) ? selectedPage :
+    [...pages.keys()].find(key => pages.get(key).length >= 2) || [...pages.keys()][0] || ''
+  const scans = pages.get(page) || []
+  // Only allow a newer audit when an earlier one exists for the same page.
+  const eligible = scans.slice(0, -1)
   const latest = eligible.find(scan => String(scan.id) === newId) || eligible[0]
-  const older = latest ? history.filter(scan => scan.id < latest.id &&
-    comparableUrl(scan.website) === comparableUrl(latest.website) && Array.isArray(scan.violations)) : []
+  const older = latest ? scans.filter(scan => scan.id < latest.id) : []
   const previous = older.find(scan => String(scan.id) === oldId) || older[0]
+  const before = previous && (Array.isArray(previous.violations) ? previous : details[previous.id])
+  const after = latest && (Array.isArray(latest.violations) ? latest : details[latest.id])
+  const missingBefore = previous && !before ? previous.id : null
+  const missingAfter = latest && !after ? latest.id : null
+
+  // Some history APIs return summaries only. Load the actual report before comparing.
+  useEffect(() => {
+    const controller = new AbortController()
+    setLoadError('')
+    const ids = [missingBefore, missingAfter].filter(id => id !== null)
+    if (ids.length) {
+      Promise.all(ids.map(async id => [id, await getComparisonReport(id, controller.signal)]))
+        .then(entries => {
+          if (!controller.signal.aborted) setDetails(current => ({ ...current, ...Object.fromEntries(entries) }))
+        })
+        .catch(error => {
+          if (!controller.signal.aborted) setLoadError(error.message)
+        })
+    }
+    return () => controller.abort()
+  }, [missingBefore, missingAfter, retry])
+
+  const groups = before && after ? compareRules(before, after) : null
+  const beforeCount = groups ? new Set(before.violations.map(issue => issue.id)).size : 0
+  const afterCount = groups ? new Set(after.violations.map(issue => issue.id)).size : 0
+  const change = afterCount - beforeCount
 
   return (
-    <section className="analytics-panel upgrade-panel" aria-labelledby="comparison-heading">
+    <section className="analytics-panel upgrade-panel comparison-panel" aria-labelledby="comparison-heading">
       <h3 id="comparison-heading">Before &amp; after</h3>
-      {!latest || !previous ? (
-        <p>Scan the same page at least twice to compare changes.</p>
+      <p>Compare two saved audits of the same page to track changes in flagged accessibility rules.</p>
+      {isHistoryLoading && <p role="status">Refreshing saved audits…</p>}
+      {historyError && (
+        <div role="alert">
+          <p>History could not be refreshed: {historyError}</p>
+          <button type="button" className="upgrade-button" onClick={onRefresh} disabled={isHistoryLoading}>Retry history</button>
+        </div>
+      )}
+      {pages.size === 0 ? (
+        !isHistoryLoading && !historyError && (
+          <div className="comparison-empty">
+            <p>No saved audits yet. Scan a page, then scan it again to compare.</p>
+            <button type="button" className="upgrade-button" onClick={() => onScanAgain('')}>Start an audit ↗</button>
+          </div>
+        )
       ) : (
         <>
-          <div className="upgrade-controls">
-            <label>Newer audit
-              <select value={String(latest.id)} onChange={e => { setNewId(e.target.value); setOldId('') }}>
-                {eligible.map(scan => <option key={scan.id} value={String(scan.id)}>#{scan.id} — {scan.website} — {formatDate(scan.scannedAt)}</option>)}
-              </select>
-            </label>
-            <label>Earlier audit
-              <select value={String(previous.id)} onChange={e => setOldId(e.target.value)}>
-                {older.map(scan => <option key={scan.id} value={String(scan.id)}>#{scan.id} — {formatDate(scan.scannedAt)}</option>)}
+          <div className="upgrade-controls comparison-page-control">
+            <label>Website page
+              <select value={page} onChange={e => {
+                setSelectedPage(e.target.value)
+                setNewId('')
+                setOldId('')
+              }}>
+                {[...pages].map(([address, audits]) => (
+                  <option key={address} value={address}>{address} ({audits.length} {audits.length === 1 ? 'audit' : 'audits'})</option>
+                ))}
               </select>
             </label>
           </div>
-          <p className="comparison-url">{latest.website}</p>
-          <div className="comparison-grid">
-            {compareRules(previous, latest).map(group => (
-              <div key={group.type} className={`comparison-group ${group.type}`}>
-                <strong>{group.issues.length}</strong>
-                <h4>{group.title}</h4>
-                {group.issues.length ? <ul>{group.issues.map(issue => <li key={issue.id}>{issue.help || issue.id}</li>)}</ul> : <p>None</p>}
+          <p className="comparison-url">{scans.length} saved {scans.length === 1 ? 'audit' : 'audits'} · {page}</p>
+          {!latest || !previous ? (
+            <div className="comparison-empty">
+              <p>One more saved scan of this page is needed to compare.</p>
+              <button type="button" className="upgrade-button" onClick={() => onScanAgain(page)}>Scan this page again ↗</button>
+            </div>
+          ) : (
+            <>
+              <div className="upgrade-controls">
+                <label>Before — earlier audit
+                  <select value={String(previous.id)} onChange={e => setOldId(e.target.value)}>
+                    {older.map(scan => <option key={scan.id} value={String(scan.id)}>#{scan.id} — {formatDate(scan.scannedAt)}</option>)}
+                  </select>
+                </label>
+                <label>After — newer audit
+                  <select value={String(latest.id)} onChange={e => { setNewId(e.target.value); setOldId('') }}>
+                    {eligible.map(scan => <option key={scan.id} value={String(scan.id)}>#{scan.id} — {formatDate(scan.scannedAt)}</option>)}
+                  </select>
+                </label>
               </div>
-            ))}
-          </div>
-          <p className="analytics-note">Comparisons use rule IDs, not individual elements. A rule that is no longer flagged may be fixed, absent, or unchecked. Compare under similar conditions.</p>
+              {!groups ? (
+                loadError ? (
+                  <div role="alert">
+                    <p>{loadError}</p>
+                    <button type="button" className="upgrade-button" onClick={() => setRetry(value => value + 1)}>Retry comparison</button>
+                  </div>
+                ) : <p role="status">Loading full audit reports…</p>
+              ) : (
+                <>
+                  <div className="comparison-snapshots">
+                    {[{ label: 'Before', report: before, count: beforeCount }, { label: 'After', report: after, count: afterCount }].map(snapshot => (
+                      <div className="comparison-snapshot" key={snapshot.label}>
+                        <span>{snapshot.label}</span>
+                        <strong>{snapshot.count}</strong>
+                        <p>Flagged rules</p>
+                        <small>{formatDate(snapshot.report.scannedAt)}</small>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="comparison-result" role="status">
+                    {change === 0 ? 'No net change in flagged rule count.' : change < 0 ? `${Math.abs(change)} fewer flagged rules.` : `${change} more flagged rules.`}
+                    {groups[0].issues.length === 0 && groups[1].issues.length === 0 && ' The same rules were flagged in both audits.'}
+                  </p>
+                  <div className="comparison-grid">
+                    {groups.map(group => (
+                      <div key={group.type} className={`comparison-group ${group.type}`}>
+                        <strong>{group.issues.length}</strong>
+                        <h4>{group.title}</h4>
+                        {group.issues.length ? <ul>{group.issues.map(issue => <li key={issue.id}>{issue.help || issue.id}</li>)}</ul> : <p>None</p>}
+                      </div>
+                    ))}
+                  </div>
+                  <p className="analytics-note">Comparisons use rule IDs, not individual elements. A rule that is no longer flagged may be fixed, absent, or unchecked. Older audits may use a different viewport scope; compare audits with the same completed coverage.</p>
+                </>
+              )}
+              <button type="button" className="upgrade-button" onClick={() => onScanAgain(page)}>Scan this page again ↗</button>
+            </>
+          )}
         </>
       )}
     </section>
@@ -150,7 +275,7 @@ function ManualAudit({ report, onAnswersChange }) {
       {Array.isArray(reviewRules) && reviewRules.length > 0 && (
         <div className="manual-rules">
           <h4>Rules axe-core marked for review</h4>
-          <ul>{reviewRules.map(rule => <li key={rule.id}><strong>{rule.help || rule.id}</strong> — {rule.nodeCount} element(s)</li>)}</ul>
+          <ul>{reviewRules.map(rule => <li key={rule.id}><strong>{rule.help || rule.id}</strong> — {rule.nodeCount} {rule.viewports ? "viewport instance(s)" : "element(s)"}</li>)}</ul>
         </div>
       )}
       {!Array.isArray(reviewRules) && <p>Older reports did not save the individual incomplete rules. Run another scan to see them.</p>}
@@ -298,7 +423,10 @@ function ReportFinding({ issue, number }) {
       </div>
       <h3>{issue.help || issue.id}</h3>
       <p className="pdf-detail">Rule: {issue.id} · {explanation.category || 'Other'}</p>
+      {viewportEvidence(issue) && <p className="pdf-detail">Flagged instances by viewport: {viewportEvidence(issue)}</p>}
+      {issue.reviewViewports?.length > 0 && <p className="pdf-detail">Also needs review at: {issue.reviewViewports.join(', ')}</p>}
       {explanation.wcagReference && <p className="pdf-detail">WCAG reference: {explanation.wcagReference}</p>}
+      {axeCriteria(issue) && <p className="pdf-detail">WCAG criteria associated with the axe rule: {axeCriteria(issue)}</p>}
       <h4>What was detected</h4>
       <p>{issue.description || explanation.meaning || 'See the technical reference.'}</p>
       {explanation.meaning && explanation.meaning !== issue.description && <p>{explanation.meaning}</p>}
@@ -321,7 +449,7 @@ function ReportFinding({ issue, number }) {
       </p>
       {nodes.map((node, index) => (
         <div className="pdf-node" key={index}>
-          <h4>Element {index + 1}</h4>
+          <h4>Element {index + 1}{node.viewport ? " — " + node.viewport : ""}</h4>
           <ReportCode label="Element target / selector" code={JSON.stringify(node.target, null, 2) || 'Not recorded'} />
           <ReportCode label="Actual HTML captured by the scan" code={node.html || 'Not recorded'} tone="bad" />
           {node.failureSummary && <ReportCode label="Technical failure details" code={node.failureSummary} />}
@@ -334,6 +462,111 @@ function ReportFinding({ issue, number }) {
         <p className="pdf-detail"><strong>Rule guide:</strong> {explanation.helpUrl}</p>}
       {explanation.learnMoreUrl && <p className="pdf-detail"><strong>Further reading:</strong> {explanation.learnMoreUrl}</p>}
     </article>
+  )
+}
+
+// The coverage section describes what the scanner actually ran.
+// Older reports do not have this extra metadata, so they still work.
+function layoutCheckText(check) {
+  if (check.status === 'unavailable') return 'Could not measure'
+  if (check.status === 'review') return `${check.extraWidth}px extra horizontal width — review recommended`
+  return 'No document-level horizontal overflow detected'
+}
+
+function formatAuditDuration(milliseconds) {
+  return Number.isFinite(milliseconds) ? `${(milliseconds / 1000).toFixed(1)} seconds` : 'Not recorded'
+}
+
+function axeCriteria(issue) {
+  const tags = Array.isArray(issue.tags) ? issue.tags : []
+  return tags.filter(tag => /^wcag[1-4][1-9]\d{1,2}$/.test(tag))
+    .map(tag => tag[4] + '.' + tag[5] + '.' + tag.slice(6))
+    .join(', ')
+}
+
+function viewportEvidence(issue) {
+  return Array.isArray(issue.viewports) && issue.viewports.length > 0
+    ? issue.viewports.map(name => `${name}: ${issue.viewportCounts?.[name] ?? '—'}`).join(' · ')
+    : ''
+}
+
+function AuditCoverage({ summary, printable = false }) {
+  const coverage = summary?.coverage
+  if (!coverage || !Array.isArray(coverage.viewports) || !Array.isArray(coverage.layoutChecks)) {
+    return printable
+      ? <p className="pdf-detail">Detailed viewport coverage was not recorded for this earlier audit.</p>
+      : <section className="analytics-panel upgrade-panel"><h3>Audit coverage</h3><p>This earlier audit did not record viewport coverage. Run a new audit to see the expanded checks.</p></section>
+  }
+
+  const title = 'Audit coverage and responsive layout'
+  const statusText = coverage.status === 'complete'
+    ? 'All planned automated tests completed.'
+    : 'Partial audit — one or more planned tests could not be completed.'
+  const note = 'Desktop and mobile-width snapshots use the same page in Chromium. Rule totals are deduplicated: flagged takes precedence over incomplete, then passed. Layout measurements are screening checks, not proof of WCAG reflow compliance. Manual testing is still required.'
+
+  if (printable) {
+    return (
+      <div>
+        <h3>{title}</h3>
+        <p>{statusText} Automated test time: {formatAuditDuration(coverage.durationMs)}.</p>
+        <table className="pdf-table">
+          <thead><tr><th scope="col">Viewport</th><th scope="col">Passed / flagged / review</th><th scope="col">Not applicable</th></tr></thead>
+          <tbody>{coverage.viewports.map(viewport => (
+            <tr key={viewport.name}>
+              <td>{viewport.name}<br />{viewport.width} × {viewport.height}px</td>
+              <td>{viewport.status === 'complete' ? `${viewport.passed} / ${viewport.violations} / ${viewport.incomplete}` : 'Unavailable'}</td>
+              <td>{viewport.status === 'complete' ? viewport.inapplicable : '—'}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+        <h4>Responsive layout checks</h4>
+        <table className="pdf-table">
+          <thead><tr><th scope="col">Width</th><th scope="col">Result</th></tr></thead>
+          <tbody>{coverage.layoutChecks.map(check => <tr key={check.width}><td>{check.width}px</td><td>{layoutCheckText(check)}</td></tr>)}</tbody>
+        </table>
+        <p className="pdf-detail">{note}</p>
+      </div>
+    )
+  }
+
+  return (
+    <section className="analytics-panel upgrade-panel" aria-labelledby="coverage-heading">
+      <div className="panel-heading">
+        <div>
+          <span className="eyebrow">AUDIT SCOPE</span>
+          <h3 id="coverage-heading">{title}</h3>
+        </div>
+      </div>
+      <p role="status"><strong>{statusText}</strong></p>
+      <div className="comparison-snapshots">
+        {coverage.viewports.map(viewport => (
+          <article className="comparison-snapshot" key={viewport.name}>
+            <span>{viewport.name === 'Mobile' ? 'MOBILE WIDTH' : 'DESKTOP'} · {viewport.width} × {viewport.height}px</span>
+            {viewport.status === 'complete' ? (
+              <>
+                <strong>{viewport.violations}</strong>
+                <p>Flagged rules</p>
+                <small>{viewport.passed} passed · {viewport.incomplete} need review</small>
+                <small>{viewport.inapplicable} not applicable</small>
+              </>
+            ) : <p>Test unavailable — not counted as passed.</p>}
+          </article>
+        ))}
+      </div>
+      <h4>Responsive layout screening</h4>
+      <div className="comparison-snapshots">
+        {coverage.layoutChecks.map(check => (
+          <div className="comparison-group" key={check.width}>
+            <h4>{check.width}px viewport</h4>
+            <p><strong>{layoutCheckText(check)}</strong></p>
+            {Number.isFinite(check.documentWidth) && <p>Document width: {check.documentWidth}px</p>}
+          </div>
+        ))}
+      </div>
+      <p><strong>{coverage.notApplicable}</strong> distinct non-applicable rules · <strong>{formatAuditDuration(coverage.durationMs)}</strong> automated test time</p>
+      {coverage.finalUrl && <p className="comparison-url">Final page: {coverage.finalUrl}</p>}
+      <p className="analytics-note">{note}</p>
+    </section>
   )
 }
 
@@ -369,7 +602,7 @@ function PrintableReport({ report, manualAnswers = {}, history = [] }) {
           <tr><th scope="row">Audited page</th><td>{report.website}</td></tr>
           <tr><th scope="row">Audit reference</th><td>{report.scanId || report.id || 'Unsaved scan'}</td></tr>
           <tr><th scope="row">Scan date</th><td>{formatReportDate(report.scannedAt)}</td></tr>
-          <tr><th scope="row">Scope</th><td>One page · automated axe-core checks + optional manual review</td></tr>
+          <tr><th scope="row">Scope</th><td>{summary.coverage ? "One page · desktop and mobile-width audits, layout screening and optional manual review" : "One page · automated axe-core checks + optional manual review"}</td></tr>
         </tbody>
       </table>
 
@@ -397,13 +630,15 @@ function PrintableReport({ report, manualAnswers = {}, history = [] }) {
         <strong>Interpretation:</strong> Counts refer to rules, not unique elements or a WCAG compliance score.
         Incomplete rules require further evaluation. Automated testing alone cannot establish conformance.
       </div>
+      <AuditCoverage summary={summary} printable />
+      <VisualEvidence report={report} printable />
 
       <h2 className="pdf-new-page">02. Prioritized remediation plan</h2>
       <p>Start with the highest-impact issues. After implementing fixes, validate manually and re-scan the page under comparable conditions.</p>
       {stats.categories.length > 0 && <ReportChart items={stats.categories} total={stats.findings.length}
         caption="Issue categories — distribution of flagged rules" />}
       <p><strong>Rule-element instances:</strong> {stats.allCountsKnown ? stats.knownElements : 'At least ' + stats.knownElements}.
-        {' '}Captured evidence: {stats.storedElements}. One element may appear under multiple rules.
+        {' '}Captured evidence: {stats.storedElements}. One element may appear under multiple rules or in multiple tested viewports.
         {!stats.allCountsKnown && ' Some older findings do not record their total instance count.'}
       </p>
       {stats.findings.length > 0 ? (
@@ -461,7 +696,7 @@ function PrintableReport({ report, manualAnswers = {}, history = [] }) {
         )) : <p>No individual incomplete rules were recorded.</p>
       ) : <p>The scan does not contain individual incomplete rule details.</p>}
       <h3>Methodology and limitations</h3>
-      <p>Porchlight uses Playwright and axe-core to inspect the page for automated accessibility rules. This snapshot does not cover every page, interaction, assistive technology or WCAG requirement. Stored HTML may be a sample of all affected instances. Manual review and re-testing are necessary.</p>
+      <p>Porchlight uses Playwright and axe-core to inspect a page for automated accessibility rules. Expanded audits include desktop and mobile-width snapshots plus document-level horizontal overflow measurements. This does not cover every page, interaction, assistive technology, device or WCAG requirement. Stored HTML may be a sample of all affected instances. Manual review and re-testing are necessary.</p>
       <p className="pdf-detail">Reference: https://www.w3.org/WAI/WCAG22/quickref/</p>
       <footer className="pdf-footer"><strong>PORCHLIGHT</strong><p>Created by Kaavya Gera · Accessibility Studio</p></footer>
     </section>
@@ -474,6 +709,7 @@ function App() {
   const [message, setMessage] = useState('')
   const [messageType, setMessageType] = useState('')
   const [isScanning, setIsScanning] = useState(false)
+  const [captureVisuals, setCaptureVisuals] = useState(true)
   const [scanResults, setScanResults] = useState(null)
   const [issueSearch, setIssueSearch] = useState('')
   const [severityFilter, setSeverityFilter] = useState('all')
@@ -488,6 +724,14 @@ function App() {
   const [scanHistory, setScanHistory] = useState([])
   const [isHistoryLoading, setIsHistoryLoading] = useState(false)
   const [historyError, setHistoryError] = useState('')
+  const [showClearConfirmation, setShowClearConfirmation] = useState(false)
+  const [isClearingHistory, setIsClearingHistory] = useState(false)
+  const [historyAdminKey, setHistoryAdminKey] = useState('')
+  const [clearHistoryMessage, setClearHistoryMessage] = useState('')
+  const [clearHistoryError, setClearHistoryError] = useState('')
+  const historyRequestVersion = useRef(0)
+  const clearingHistoryRef = useRef(false)
+
 
   const [theme, setTheme] = useState(() => {
     try {
@@ -555,6 +799,8 @@ function App() {
   }, [textSize, highContrast, reducedMotion])
 
   async function loadScanHistory() {
+    if (clearingHistoryRef.current) return
+    const requestVersion = ++historyRequestVersion.current
     setIsHistoryLoading(true)
     setHistoryError('')
 
@@ -564,16 +810,70 @@ function App() {
       })
       const data = await readApiResponse(response)
 
-      if (!response.ok || !data.success) {
+      if (!response.ok || !data.success || !Array.isArray(data.history)) {
         throw new Error(data.message || 'Could not load scan history.')
       }
 
-      setScanHistory(Array.isArray(data.history) ? data.history : [])
+      // Only the newest request can update the archive.
+      if (requestVersion === historyRequestVersion.current) {
+        setScanHistory([...data.history].sort((a, b) => Number(b.id) - Number(a.id)))
+      }
     } catch (error) {
       console.error('History error:', error)
-      setHistoryError(error.message || 'Could not load scan history.')
+      if (requestVersion === historyRequestVersion.current) {
+        setHistoryError(error.message || 'Could not load scan history.')
+      }
     } finally {
-      setIsHistoryLoading(false)
+      if (requestVersion === historyRequestVersion.current) setIsHistoryLoading(false)
+    }
+  }
+
+  function cancelClearHistory() {
+    setShowClearConfirmation(false)
+    setHistoryAdminKey('')
+    setClearHistoryError('')
+  }
+
+  async function clearHistory() {
+    if (isScanning || isHistoryLoading || clearingHistoryRef.current) return
+
+    // A hosted key is sent only to an HTTPS API. Never persist it in localStorage.
+    if (!API_IS_LOCAL && new URL(API_BASE, window.location.origin).protocol !== 'https:') {
+      setClearHistoryError('Use an HTTPS backend to clear hosted history.')
+      return
+    }
+    if (!API_IS_LOCAL && !historyAdminKey.trim()) {
+      setClearHistoryError('Enter your history administration key first.')
+      return
+    }
+
+    clearingHistoryRef.current = true
+    setIsClearingHistory(true)
+    ++historyRequestVersion.current
+    setClearHistoryError('')
+    setClearHistoryMessage('')
+
+    try {
+      const response = await fetch(`${API_BASE}/api/history`, {
+        method: 'DELETE',
+        redirect: 'error',
+        headers: API_IS_LOCAL ? {} : { Authorization: 'Bearer ' + historyAdminKey }
+      })
+      const data = await readApiResponse(response)
+      if (!response.ok || !data.success || !Number.isInteger(data.deleted)) {
+        throw new Error(data.message || 'Could not clear saved audits.')
+      }
+
+      setScanHistory([])
+      setHistoryError('')
+      setClearHistoryMessage(data.deleted + ' saved audit(s) cleared permanently.')
+      cancelClearHistory()
+    } catch (error) {
+      setClearHistoryError(error.message || 'Could not clear saved audits.')
+    } finally {
+      setHistoryAdminKey('')
+      setIsClearingHistory(false)
+      clearingHistoryRef.current = false
     }
   }
 
@@ -582,9 +882,10 @@ function App() {
   }, [])
 
   async function viewPreviousScan(scanId) {
+    if (clearingHistoryRef.current) return
     try {
       const response = await fetch(
-        `${API_BASE}/api/history/${scanId}`
+        `${API_BASE}/api/history/${scanId}`, { cache: 'no-store' }
       )
 
       const data = await readApiResponse(response)
@@ -610,6 +911,8 @@ function App() {
 
   async function handleScan(event) {
     event.preventDefault()
+    if (isScanning || clearingHistoryRef.current) return
+    setClearHistoryMessage('')
 
     if (!url.trim()) {
       setMessage('Please enter a website URL first.')
@@ -652,7 +955,7 @@ function App() {
         headers: {
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ url: website.href })
+        body: JSON.stringify({ url: website.href, captureVisuals })
       })
 
       const data = await readApiResponse(response)
@@ -666,8 +969,10 @@ function App() {
       }
 
       setScanResults(data)
-      setMessage('Website scan completed successfully!')
-      setMessageType('success')
+      setMessage(data.summary.coverage?.status === 'partial'
+        ? 'Audit completed with limited coverage. See which tests were unavailable in the report.'
+        : 'Website scan completed successfully!')
+      setMessageType(data.summary.coverage?.status === 'partial' ? 'info' : 'success')
 
       await loadScanHistory()
     } catch (error) {
@@ -814,12 +1119,56 @@ function App() {
     getIssueExplanation(issue).category || 'Other'))].sort()
   const visibleIssues = reportIssues.filter(issue => {
     const explanation = getIssueExplanation(issue)
-    const text = [issue.id, issue.help, issue.description, explanation.category,
+    const text = [issue.id, issue.help, issue.description, axeCriteria(issue), explanation.category,
       explanation.wcagReference, ...((issue.nodes || []).map(node => JSON.stringify(node.target)))].join(' ').toLowerCase()
     return (severityFilter === 'all' || (issue.impact || 'unknown') === severityFilter) &&
       (categoryFilter === 'all' || (explanation.category || 'Other') === categoryFilter) &&
       text.includes(issueSearch.trim().toLowerCase())
   }).sort((a, b) => severityOrder.indexOf(a.impact || 'unknown') - severityOrder.indexOf(b.impact || 'unknown'))
+
+  // Both the newest and the older audit lists use the same card layout.
+  function renderHistoryCard(scan) {
+    return (
+      <article className="history-card" key={scan.id}>
+        <div className="history-info">
+          <span className="history-id">
+            AUDIT NO. {scan.id}
+          </span>
+
+          <h3>{scan.website}</h3>
+          <p className="history-date">
+            {formatScanDate(scan.scannedAt)}
+          </p>
+        </div>
+
+        <div className="history-stats">
+          <div>
+            <strong>{getNumber(scan.summary?.violations)}</strong>
+            <span>Violations</span>
+          </div>
+
+          <div className="history-critical">
+            <strong>{getNumber(scan.summary?.critical)}</strong>
+            <span>Critical</span>
+          </div>
+
+          <div className="history-serious">
+            <strong>{getNumber(scan.summary?.serious)}</strong>
+            <span>Serious</span>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          className="history-view-button"
+          disabled={isScanning || isClearingHistory}
+          onClick={() => viewPreviousScan(scan.id)}
+        >
+          Open report ↗
+        </button>
+      </article>
+    )
+  }
 
   return (
     <>
@@ -1145,25 +1494,34 @@ function App() {
                 value={url}
                 onChange={event => setUrl(event.target.value)}
                 placeholder="https://yourwebsite.com"
+                id="website-url"
                 aria-label="Website URL"
-                disabled={isScanning}
+                disabled={isScanning || isClearingHistory}
               />
             </label>
 
             <button
               type="submit"
               className="scan-button"
-              disabled={isScanning}
+              disabled={isScanning || isClearingHistory}
             >
               {isScanning ? 'Scanning...' : 'Begin audit ↗'}
             </button>
           </form>
 
+          <label className="visual-capture-option">
+            <input type="checkbox" checked={captureVisuals} onChange={event => setCaptureVisuals(event.target.checked)} disabled={isScanning} />
+            Include full-page desktop and mobile screenshots in this report
+          </label>
+          <p className="visual-capture-note">Screenshots are session-only; unusually large pages may use viewport captures instead. Only scan public pages.</p>
+
           <div className="scanner-footnote">
             <span>✳</span>
             <p>
-              Your scan checks common automated accessibility rules.
-              It is a starting point, not a complete accessibility assessment.
+              PORCHLIGHT combines automated accessibility analysis, desktop and
+              mobile-width audits, responsive layout screening and manual review.
+              These checks identify potential accessibility barriers but do not
+              establish complete WCAG conformance.
             </p>
           </div>
 
@@ -1182,8 +1540,7 @@ function App() {
               </div>
 
               <p>
-                Examining the page for common accessibility barriers.
-                Please wait while the audit runs.
+                Checking desktop and mobile-width layouts, accessibility rules and horizontal overflow. Please wait while the audit runs.
               </p>
             </div>
           )}
@@ -1469,7 +1826,20 @@ function App() {
         </section>
 
         <section className="history-section">
-          <ScanComparison history={scanHistory} formatDate={formatScanDate} />
+          <ScanComparison
+            history={scanHistory}
+            formatDate={formatScanDate}
+            isHistoryLoading={isHistoryLoading}
+            historyError={historyError}
+            onRefresh={loadScanHistory}
+            onScanAgain={address => {
+              if (address) setUrl(address)
+              document.getElementById('website-url')?.focus({ preventScroll: true })
+              document.getElementById('scanner')?.scrollIntoView({
+                behavior: reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+              })
+            }}
+          />
         </section>
 
         {/* HISTORY */}
@@ -1482,11 +1852,17 @@ function App() {
 
             <button
               type="button"
-              className="history-refresh"
-              onClick={loadScanHistory}
-              disabled={isHistoryLoading}
+              className="history-refresh history-clear-button"
+              aria-expanded={showClearConfirmation}
+              aria-controls="history-clear-confirmation"
+              onClick={() => {
+                setClearHistoryMessage('')
+                setClearHistoryError('')
+                setShowClearConfirmation(true)
+              }}
+              disabled={isHistoryLoading || isScanning || isClearingHistory || !scanHistory.length}
             >
-              {isHistoryLoading ? 'Refreshing...' : '↻ Refresh history'}
+              Clear history
             </button>
           </div>
 
@@ -1494,9 +1870,38 @@ function App() {
             Revisit earlier reports and follow your website's progress.
           </p>
 
+          <div id="history-clear-confirmation" hidden={!showClearConfirmation} className="history-clear-confirmation">
+            {showClearConfirmation && <>
+              <h3>Clear all saved audits?</h3>
+              <p>This permanently deletes every saved audit in this database, including older audits.
+                Your current open report remains available until you start another scan.</p>
+              {!API_IS_LOCAL && (
+                <label className="history-admin-label">
+                  History administration key
+                  <input type="password" autoComplete="off"
+                    value={historyAdminKey} maxLength={256}
+                    onChange={event => setHistoryAdminKey(event.target.value)}
+                    disabled={isClearingHistory} />
+                </label>
+              )}
+              {clearHistoryError && <p className="history-error" role="alert">{clearHistoryError}</p>}
+              <div className="history-clear-actions">
+                <button type="button" className="upgrade-button" onClick={cancelClearHistory}
+                  disabled={isClearingHistory}>Cancel</button>
+                <button type="button" className="upgrade-button history-clear-confirm-button"
+                  onClick={clearHistory} disabled={isClearingHistory || isScanning || isHistoryLoading}>
+                  {isClearingHistory ? 'Clearing...' : 'Permanently clear all'}
+                </button>
+              </div>
+            </>}
+          </div>
+          {clearHistoryMessage && <p className="history-clear-success" role="status">{clearHistoryMessage}</p>}
+
           {historyError && (
             <div className="history-error" role="alert">
               {historyError}
+              <button type="button" className="upgrade-button history-retry"
+                onClick={loadScanHistory} disabled={isHistoryLoading || isClearingHistory}>Retry history</button>
             </div>
           )}
 
@@ -1515,48 +1920,24 @@ function App() {
           )}
 
           {scanHistory.length > 0 && (
-            <div className="history-list">
-              {scanHistory.map(scan => (
-                <article className="history-card" key={scan.id}>
-                  <div className="history-info">
-                    <span className="history-id">
-                      AUDIT NO. {scan.id}
-                    </span>
-
-                    <h3>{scan.website}</h3>
-                    <p className="history-date">
-                      {formatScanDate(scan.scannedAt)}
-                    </p>
+            <>
+              <p className="history-count">{Math.min(INITIAL_HISTORY_LIMIT, scanHistory.length)} newest audits · {scanHistory.length} total</p>
+              <div className="history-list">
+                {scanHistory.slice(0, INITIAL_HISTORY_LIMIT).map(renderHistoryCard)}
+              </div>
+              {scanHistory.length > INITIAL_HISTORY_LIMIT && (
+                <details className="history-more">
+                  <summary>
+                    <span className="history-more-closed">See {scanHistory.length - INITIAL_HISTORY_LIMIT} older audits</span>
+                    <span className="history-more-open">Show fewer audits</span>
+                    <span className="history-more-chevron" aria-hidden="true">⌄</span>
+                  </summary>
+                  <div className="history-list history-older-list">
+                    {scanHistory.slice(INITIAL_HISTORY_LIMIT).map(renderHistoryCard)}
                   </div>
-
-                  <div className="history-stats">
-                    <div>
-                      <strong>{getNumber(scan.summary?.violations)}</strong>
-                      <span>Violations</span>
-                    </div>
-
-                    <div className="history-critical">
-                      <strong>{getNumber(scan.summary?.critical)}</strong>
-                      <span>Critical</span>
-                    </div>
-
-                    <div className="history-serious">
-                      <strong>{getNumber(scan.summary?.serious)}</strong>
-                      <span>Serious</span>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    className="history-view-button"
-                    disabled={isScanning}
-                    onClick={() => viewPreviousScan(scan.id)}
-                  >
-                    Open report ↗
-                  </button>
-                </article>
-              ))}
-            </div>
+                </details>
+              )}
+            </>
           )}
         </section>
 
@@ -1667,13 +2048,15 @@ function App() {
                 </div>
               </div>
 
+              <AuditCoverage summary={scanResults.summary} />
+              <VisualEvidence key={scanResults.scanId || scanResults.id || scanResults.scannedAt || scanResults.website} report={scanResults} />
+
               {scanResults.violations.length === 0 ? (
                 <div className="empty-state">
                   <span className="empty-symbol">✳</span>
-                  <h3>No automated violations found.</h3>
+                  <h3>No violations found in the completed automated checks.</h3>
                   <p>
-                    The selected automated checks did not identify
-                    violations. Manual accessibility testing is still needed.
+                    The completed automated checks did not identify violations. Unavailable tests are not passes. Manual accessibility testing is still needed.
                   </p>
                 </div>
               ) : (
@@ -1731,6 +2114,9 @@ function App() {
 
                         <h3>{issue.help}</h3>
                         <p>{issue.description}</p>
+                        {axeCriteria(issue) && <p><strong>WCAG criteria associated with this rule:</strong> {axeCriteria(issue)}</p>}
+                        {viewportEvidence(issue) && <p><strong>Flagged instances by viewport:</strong> {viewportEvidence(issue)}</p>}
+                        {issue.reviewViewports?.length > 0 && <p>Also needs review at: {issue.reviewViewports.join(', ')}</p>}
 
                         <section className="issue-explanation">
                           <div className="explanation-header">
@@ -1835,15 +2221,15 @@ function App() {
 
                         <div className="affected-elements">
                           <h4>
-                            Affected elements ({issue.nodes?.length || 0}{Number.isInteger(issue.nodeCount) ? ` of ${issue.nodeCount}` : ''})
+                            Affected element {issue.viewports ? "instances" : "examples"} ({issue.nodes?.length || 0}{Number.isInteger(issue.nodeCount) ? ` of ${issue.nodeCount}` : ''})
                           </h4>
 
-                          {issue.nodeCount > (issue.nodes?.length || 0) && <p>Only the first 20 elements are shown.</p>}
+                          {issue.nodeCount > (issue.nodes?.length || 0) && <p>Only a sample of the flagged instances is shown (up to 20).</p>}
                           {!Number.isInteger(issue.nodeCount) && <p>Older reports may show only a sample of affected elements.</p>}
                           {issue.nodes?.map((node, nodeIndex) => (
                             <div className="issue-node" key={nodeIndex}>
                               <p className="node-label">
-                                Affected element {nodeIndex + 1}
+                                Affected element {nodeIndex + 1}{node.viewport ? " — " + node.viewport : ""}
                               </p>
 
                               <pre>

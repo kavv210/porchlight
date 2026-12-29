@@ -12,11 +12,13 @@ const { chromium } = require('playwright');
 const AxeBuilder = require('@axe-core/playwright').default;
 const dns = require('node:dns').promises;
 const net = require('node:net');
+const { timingSafeEqual } = require('node:crypto');
 
 const {
     saveScan,
     getScanHistory,
-    getScanById
+    getScanById,
+    clearScanHistory
 } = require('./db');
 
 // SECTION 2: CREATE THE SERVER
@@ -313,7 +315,9 @@ app.get('/', (req, res) => {
 app.get('/health', (req, res) => {
     res.json({
         success: true,
-        message: 'Porchlight backend is healthy'
+        message: 'Porchlight backend is healthy',
+        visualEvidenceVersion: 2,
+        historyControlsVersion: 1
     });
 });
 
@@ -323,6 +327,7 @@ app.get('/health', (req, res) => {
 // Retrieve all saved accessibility reports.
 
 app.get('/api/history', (req, res) => {
+    res.set('Cache-Control', 'no-store');
     try {
         const history = getScanHistory();
 
@@ -346,9 +351,60 @@ app.get('/api/history', (req, res) => {
 });
 
 
+// Clear history: local development is allowed only from loopback.
+// Shared production history requires an owner-only secret on Render.
+app.delete('/api/history', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const localRequest = ['127.0.0.1', '::1', '::ffff:127.0.0.1']
+        .includes(req.socket.remoteAddress);
+
+    if (isProduction || !localRequest) {
+        const configuredKey = process.env.HISTORY_ADMIN_TOKEN || '';
+        const authorization = req.get('Authorization') || '';
+        const receivedKey = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
+        const expected = Buffer.from(configuredKey);
+        const received = Buffer.from(receivedKey);
+
+        if (configuredKey.length < 24) {
+            return res.status(403).json({
+                success: false,
+                message: 'History clearing is disabled on this server until the owner configures HISTORY_ADMIN_TOKEN.'
+            });
+        }
+
+        if (expected.length !== received.length || !timingSafeEqual(expected, received)) {
+            return res.status(403).json({
+                success: false,
+                message: 'Incorrect or missing history administration key.'
+            });
+        }
+    }
+
+    // Do not race a scan that is about to write a new history row.
+    if (scanInProgress) {
+        return res.status(409).json({
+            success: false,
+            message: 'Wait for the current audit to finish before clearing history.'
+        });
+    }
+
+    try {
+        const deleted = clearScanHistory();
+        return res.json({ success: true, deleted });
+    } catch (error) {
+        console.error('Could not clear scan history:', error.message);
+        return res.status(500).json({
+            success: false,
+            message: 'Could not clear scan history. Your existing records may still be present.'
+        });
+    }
+});
+
+
 // Retrieve an individual accessibility report.
 
 app.get('/api/history/:id', (req, res) => {
+    res.set('Cache-Control', 'no-store');
     const scanId = Number(req.params.id);
 
     if (
@@ -390,10 +446,328 @@ app.get('/api/history/:id', (req, res) => {
 });
 
 
+// AUDIT HELPERS — keep each viewport's results separate, then merge rule IDs.
+const auditTags = [
+    'wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'
+];
+
+const desktopViewport = { width: 1280, height: 800 };
+const mobileViewport = { width: 390, height: 844 };
+const narrowViewport = { width: 320, height: 800 };
+
+function sameAuditPage(page, expectedUrl) {
+    const current = new URL(page.url());
+    const expected = new URL(expectedUrl);
+    current.hash = '';
+    expected.hash = '';
+    return current.href === expected.href;
+}
+
+async function setAuditViewport(page, viewport, expectedUrl) {
+    await page.setViewportSize(viewport);
+    // Give responsive CSS and resize listeners a moment to settle.
+    await page.waitForTimeout(300);
+    if (!sameAuditPage(page, expectedUrl)) {
+        throw new Error('The page changed during the viewport test.');
+    }
+}
+
+async function runAxeAudit(page, expectedUrl) {
+    const result = await new AxeBuilder({ page }).withTags(auditTags).analyze();
+    if (!sameAuditPage(page, expectedUrl)) {
+        throw new Error('The page changed during the accessibility audit.');
+    }
+    return result;
+}
+
+function viewportCoverage(name, viewport, result) {
+    return {
+        name,
+        width: viewport.width,
+        height: viewport.height,
+        status: result ? 'complete' : 'unavailable',
+        ...(result ? {
+            passed: result.passes.length,
+            violations: result.violations.length,
+            incomplete: result.incomplete.length,
+            inapplicable: result.inapplicable.length
+        } : {})
+    };
+}
+
+// This is a layout heuristic, not a complete WCAG reflow test.
+async function inspectHorizontalOverflow(page, viewport, expectedUrl) {
+    if (!sameAuditPage(page, expectedUrl)) {
+        throw new Error('The page changed during the layout test.');
+    }
+    const dimensions = await page.evaluate(() => {
+        const root = document.documentElement;
+        const scrolling = document.scrollingElement || root;
+        const viewportWidth = root.clientWidth || window.innerWidth;
+        const documentWidth = Math.max(scrolling.scrollWidth, root.scrollWidth);
+        return { viewportWidth, documentWidth };
+    });
+    if (!sameAuditPage(page, expectedUrl)) {
+        throw new Error('The page changed during the layout measurement.');
+    }
+    if (!Number.isFinite(dimensions.viewportWidth) || dimensions.viewportWidth <= 0 ||
+        !Number.isFinite(dimensions.documentWidth) || dimensions.documentWidth <= 0) {
+        throw new Error('Page dimensions could not be measured.');
+    }
+    const extraWidth = Math.max(0, dimensions.documentWidth - dimensions.viewportWidth);
+    return {
+        width: viewport.width,
+        status: extraWidth > 2 ? 'review' : 'no-overflow',
+        ...dimensions,
+        extraWidth
+    };
+}
+
+// One rule can fail on desktop, mobile or both. Count that rule only once.
+// A failure wins over incomplete; incomplete wins over passed.
+function mergeAuditResults(audits) {
+    const failures = new Map();
+    const manual = new Map();
+    const passed = new Set();
+    const inapplicable = new Set();
+    const priority = ['critical', 'serious', 'moderate', 'minor'];
+
+    for (const { name, result } of audits) {
+        for (const rule of result.passes) passed.add(rule.id);
+        for (const rule of result.inapplicable) inapplicable.add(rule.id);
+
+        for (const rule of result.incomplete) {
+            if (!manual.has(rule.id)) {
+                manual.set(rule.id, {
+                    id: rule.id, help: rule.help, description: rule.description,
+                    helpUrl: rule.helpUrl, nodeCount: 0, viewports: []
+                });
+            }
+            const item = manual.get(rule.id);
+            item.nodeCount += rule.nodes.length;
+            item.viewports.push(name);
+        }
+
+        for (const rule of result.violations) {
+            if (!failures.has(rule.id)) {
+                failures.set(rule.id, {
+                    id: rule.id, impact: rule.impact, description: rule.description,
+                    help: rule.help, helpUrl: rule.helpUrl, tags: rule.tags || [],
+                    nodeCount: 0, nodes: [], viewports: [], viewportCounts: {}
+                });
+            }
+            const issue = failures.get(rule.id);
+            const previousRank = priority.indexOf(issue.impact);
+            const newRank = priority.indexOf(rule.impact);
+            if (newRank !== -1 && (previousRank === -1 || newRank < previousRank)) {
+                issue.impact = rule.impact;
+            }
+            issue.tags = [...new Set([...issue.tags, ...(rule.tags || [])])];
+            issue.nodeCount += rule.nodes.length;
+            issue.viewports.push(name);
+            issue.viewportCounts[name] = rule.nodes.length;
+            // Collect up to 20 examples per viewport before choosing a balanced sample.
+            issue.nodes.push(...rule.nodes.slice(0, 20).map(node => ({
+                html: node.html,
+                target: node.target,
+                failureSummary: node.failureSummary,
+                viewport: name
+            })));
+        }
+    }
+
+    for (const id of failures.keys()) {
+        // Preserve the incomplete viewport information even if the rule failed elsewhere.
+        if (manual.has(id)) failures.get(id).reviewViewports = manual.get(id).viewports;
+        manual.delete(id);
+        passed.delete(id);
+        inapplicable.delete(id);
+    }
+    for (const id of manual.keys()) {
+        passed.delete(id);
+        inapplicable.delete(id);
+    }
+    for (const id of passed) inapplicable.delete(id);
+
+    const violations = [...failures.values()];
+    // If both viewports flagged a rule, alternate evidence to retain both.
+    for (const issue of violations) {
+        const desktopNodes = issue.nodes.filter(node => node.viewport === 'Desktop');
+        const mobileNodes = issue.nodes.filter(node => node.viewport === 'Mobile');
+        const sample = [];
+        for (let i = 0; sample.length < 20 && (i < desktopNodes.length || i < mobileNodes.length); i++) {
+            if (desktopNodes[i]) sample.push(desktopNodes[i]);
+            if (mobileNodes[i] && sample.length < 20) sample.push(mobileNodes[i]);
+        }
+        issue.nodes = sample;
+    }
+    const summary = {
+        violations: violations.length,
+        passed: passed.size,
+        incomplete: manual.size,
+        critical: violations.filter(issue => issue.impact === 'critical').length,
+        serious: violations.filter(issue => issue.impact === 'serious').length,
+        moderate: violations.filter(issue => issue.impact === 'moderate').length,
+        minor: violations.filter(issue => issue.impact === 'minor').length,
+        manualChecks: [...manual.values()]
+    };
+    return { violations, summary, notApplicable: inapplicable.size };
+}
+
+
+// Visual evidence uses axe's existing selectors; it does not invent findings.
+// Full-page screenshots are bounded to protect the backend from oversized pages.
+function getVisualCandidates(result) {
+    const candidates = [];
+    const seen = new Set();
+    for (const rule of result.violations) {
+        const nodes = rule.nodes || [];
+        for (const node of nodes.slice(0, 20)) {
+            // Frame and shadow-root selector chains need additional handling.
+            // Skip them rather than marking the wrong element.
+            if (!Array.isArray(node.target) || node.target.length !== 1 ||
+                typeof node.target[0] !== 'string') continue;
+            const selector = node.target[0];
+            if (selector.length > 1000 || /^(html|body|:root)$/i.test(selector.trim())) continue;
+            const key = rule.id + '\u0000' + selector;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            candidates.push({ ruleId: rule.id, help: rule.help || rule.id, impact: rule.impact, selector });
+            if (candidates.length === 60) return candidates;
+        }
+    }
+    return candidates;
+}
+
+// Read width and height from the JPEG header without another npm dependency.
+function getJpegDimensions(buffer) {
+    if (buffer.length < 4 || buffer.readUInt16BE(0) !== 0xffd8) return null;
+    let offset = 2;
+    while (offset + 4 <= buffer.length) {
+        if (buffer[offset] !== 0xff) return null;
+        const marker = buffer[offset + 1];
+        if (marker === 0xff) { offset++; continue; }
+        if (marker === 0xd9 || marker === 0xda) return null;
+        const length = buffer.readUInt16BE(offset + 2);
+        if (length < 2 || offset + 2 + length > buffer.length) return null;
+        if ([0xc0, 0xc1, 0xc2].includes(marker) && length >= 7) {
+            return {
+                height: buffer.readUInt16BE(offset + 5),
+                width: buffer.readUInt16BE(offset + 7)
+            };
+        }
+        offset += 2 + length;
+    }
+    return null;
+}
+
+async function captureViewportEvidence(page, viewport, name, result, expectedUrl) {
+    const unavailable = () => ({
+        name, width: viewport.width, height: viewport.height, status: 'unavailable'
+    });
+
+    // Try full-page first. If it is too large or fails, keep a viewport screenshot.
+    const candidates = getVisualCandidates(result);
+    for (const fullPage of [true, false]) {
+        try {
+            if (!sameAuditPage(page, expectedUrl)) return unavailable();
+
+            // Measure the document and locate the actual elements axe reported.
+            const evidence = await page.evaluate(({ candidates, viewport, fullPage }) => {
+                const root = document.documentElement;
+                const body = document.body;
+                const width = fullPage ? Math.max(
+                    viewport.width, root.scrollWidth, root.offsetWidth, root.clientWidth,
+                    body?.scrollWidth || 0, body?.offsetWidth || 0, body?.clientWidth || 0
+                ) : viewport.width;
+                const height = fullPage ? Math.max(
+                    viewport.height, root.scrollHeight, root.offsetHeight, root.clientHeight,
+                    body?.scrollHeight || 0, body?.offsetHeight || 0, body?.clientHeight || 0
+                ) : viewport.height;
+
+                // Bound image dimensions before asking Chromium to capture them.
+                if (width > 2500 || height > 10000 || width * height > 10000000) {
+                    return null;
+                }
+
+                const markers = [];
+                const offsetX = fullPage ? window.scrollX : 0;
+                const offsetY = fullPage ? window.scrollY : 0;
+                for (const candidate of candidates) {
+                    try {
+                        const matches = document.querySelectorAll(candidate.selector);
+                        if (matches.length !== 1) continue;
+                        const element = matches[0];
+                        const style = window.getComputedStyle(element);
+                        if (style.display === 'none' || style.visibility !== 'visible' ||
+                            Number(style.opacity) === 0) continue;
+
+                        const rect = element.getBoundingClientRect();
+                        const left = Math.max(0, rect.left + offsetX);
+                        const top = Math.max(0, rect.top + offsetY);
+                        const right = Math.min(width, rect.right + offsetX);
+                        const bottom = Math.min(height, rect.bottom + offsetY);
+                        const boxWidth = right - left;
+                        const boxHeight = bottom - top;
+
+                        // Skip invisible elements and page-wide containers.
+                        if (boxWidth < 2 || boxHeight < 2 ||
+                            boxWidth * boxHeight > viewport.width * viewport.height * 0.9) continue;
+
+                        markers.push({
+                            ...candidate, number: markers.length + 1,
+                            x: left, y: top, width: boxWidth, height: boxHeight
+                        });
+                        if (markers.length === 20) break;
+                    } catch {
+                        // Complex or unsupported axe selectors cannot be located reliably.
+                    }
+                }
+                return { width, height, markers };
+            }, { candidates, viewport, fullPage });
+
+            if (!evidence) continue;
+
+            // Clip to the measured document, even if the page grows dynamically.
+            const options = {
+                type: 'jpeg', quality: 60, fullPage, scale: 'css', timeout: 3500
+            };
+            if (fullPage) {
+                options.clip = { x: 0, y: 0, width: evidence.width, height: evidence.height };
+            }
+
+            const buffer = await page.screenshot(options);
+            if (!sameAuditPage(page, expectedUrl)) return unavailable();
+            if (!buffer.length || buffer.length > 750 * 1024) continue;
+
+            // Confirm the dimensions still match: a responsive or changing page
+            // must not produce highlights scaled to the wrong image.
+            const dimensions = getJpegDimensions(buffer);
+            if (!dimensions || dimensions.width !== evidence.width ||
+                dimensions.height !== evidence.height || !sameAuditPage(page, expectedUrl)) continue;
+
+            return {
+                name, width: evidence.width, height: evidence.height,
+                viewportWidth: viewport.width, viewportHeight: viewport.height,
+                captureMode: fullPage ? 'full-page' : 'viewport',
+                status: 'captured',
+                imageBase64: buffer.toString('base64'),
+                markers: evidence.markers
+            };
+        } catch (error) {
+            console.warn(name + ' ' + (fullPage ? 'full-page' : 'viewport') +
+                ' screenshot unavailable:', error.message);
+        }
+    }
+    return unavailable();
+}
+
+
 // SECTION 8: WEBSITE SCANNING API
 
 app.post('/api/scan', async (req, res) => {
-    const { url } = req.body || {};
+    const { url, captureVisuals } = req.body || {};
+    const visualRequested = captureVisuals === true;
 
     // Validate the request.
 
@@ -476,7 +850,8 @@ app.post('/api/scan', async (req, res) => {
         }, 60000);
 
         const context = await browser.newContext({
-            serviceWorkers: 'block'
+            serviceWorkers: 'block',
+            viewport: desktopViewport
         });
 
         const page = await context.newPage();
@@ -562,90 +937,81 @@ app.post('/api/scan', async (req, res) => {
         );
 
 
-        // SECTION 9: RUN ACCESSIBILITY CHECKS
+        // SECTION 9: DESKTOP, MOBILE-WIDTH AND REFLOW AUDITS
 
-        const results = await new AxeBuilder({ page })
-            .withTags([
-                'wcag2a',
-                'wcag2aa',
-                'wcag21a',
-                'wcag21aa',
-                'wcag22aa',
-                'best-practice'
-            ])
-            .analyze();
+        const auditedUrl = finalUrl.href;
+        const startedAt = Date.now();
 
+        const desktopResult = await runAxeAudit(page, auditedUrl);
+        const audits = [{ name: 'Desktop', result: desktopResult }];
+        const visualEvidence = [];
+        if (visualRequested) {
+            visualEvidence.push(await captureViewportEvidence(
+                page, desktopViewport, 'Desktop', desktopResult, auditedUrl
+            ));
+        }
+        let mobileResult = null;
+        const layoutChecks = [];
 
-        // SECTION 10: ORGANISE ACCESSIBILITY VIOLATIONS
+        // Reuse the same browser and page to avoid launching another browser.
+        // These are responsive viewport snapshots, not physical-device tests.
+        try {
+            await setAuditViewport(page, mobileViewport, auditedUrl);
+            try {
+                layoutChecks.push(await inspectHorizontalOverflow(
+                    page, mobileViewport, auditedUrl
+                ));
+            } catch (error) {
+                layoutChecks.push({ width: mobileViewport.width, status: 'unavailable' });
+            }
+            mobileResult = await runAxeAudit(page, auditedUrl);
+            audits.push({ name: 'Mobile', result: mobileResult });
+            if (visualRequested) {
+                visualEvidence.push(await captureViewportEvidence(
+                    page, mobileViewport, 'Mobile', mobileResult, auditedUrl
+                ));
+            }
+        } catch (error) {
+            console.warn('Mobile-width audit unavailable:', error.message);
+            if (visualRequested && !visualEvidence.some(item => item.name === 'Mobile')) {
+                visualEvidence.push({
+                    name: 'Mobile', width: mobileViewport.width, height: mobileViewport.height,
+                    status: 'unavailable'
+                });
+            }
+            if (!layoutChecks.some(check => check.width === mobileViewport.width)) {
+                layoutChecks.push({ width: mobileViewport.width, status: 'unavailable' });
+            }
+        }
 
-        const violations = results.violations.map(
-            violation => ({
-                id: violation.id,
-                impact: violation.impact,
-                description: violation.description,
-                help: violation.help,
-                helpUrl: violation.helpUrl,
+        try {
+            await setAuditViewport(page, narrowViewport, auditedUrl);
+            layoutChecks.push(await inspectHorizontalOverflow(
+                page, narrowViewport, auditedUrl
+            ));
+        } catch (error) {
+            console.warn('Narrow layout check unavailable:', error.message);
+            layoutChecks.push({ width: narrowViewport.width, status: 'unavailable' });
+        }
 
-                // Total number of affected elements.
+        // SECTION 10–12: COMBINE RULES AND RECORD AUDIT COVERAGE
 
-                nodeCount: violation.nodes.length,
+        const { violations, summary, notApplicable } = mergeAuditResults(audits);
 
-                // Limit stored element examples to 20.
-
-                nodes: violation.nodes
-                    .slice(0, 20)
-                    .map(node => ({
-                        html: node.html,
-                        target: node.target,
-                        failureSummary: node.failureSummary
-                    }))
-            })
-        );
-
-
-        // SECTION 11: CREATE THE AUDIT SUMMARY
-
-        const summary = {
-            violations: violations.length,
-
-            passed: results.passes.length,
-
-            incomplete: results.incomplete.length,
-
-            critical: violations.filter(
-                issue => issue.impact === 'critical'
-            ).length,
-
-            serious: violations.filter(
-                issue => issue.impact === 'serious'
-            ).length,
-
-            moderate: violations.filter(
-                issue => issue.impact === 'moderate'
-            ).length,
-
-            minor: violations.filter(
-                issue => issue.impact === 'minor'
-            ).length
+        summary.coverage = {
+            version: 2,
+            status: mobileResult && layoutChecks.every(check => check.status !== 'unavailable')
+                ? 'complete' : 'partial',
+            viewports: [
+                viewportCoverage('Desktop', desktopViewport, desktopResult),
+                viewportCoverage('Mobile', mobileViewport, mobileResult)
+            ],
+            layoutChecks,
+            notApplicable,
+            durationMs: Date.now() - startedAt,
+            tags: auditTags,
+            finalUrl: auditedUrl
         };
-
-
-        // SECTION 12: MANUAL ACCESSIBILITY CHECKS
-
-        // These rules require further human review.
-
-        const manualChecks = results.incomplete.map(
-            issue => ({
-                id: issue.id,
-                help: issue.help,
-                description: issue.description,
-                helpUrl: issue.helpUrl,
-                nodeCount: issue.nodes.length
-            })
-        );
-
-        summary.manualChecks = manualChecks;
-
 
         // SECTION 13: SAVE THE SCAN IN SQLITE
 
@@ -683,7 +1049,10 @@ app.post('/api/scan', async (req, res) => {
             scannedAt: new Date().toISOString(),
             historySaved,
             summary,
-            violations
+            violations,
+            // Images are session-only; SQLite still saves only structured audit data.
+            visualRequested,
+            visualEvidence
         });
 
     } catch (error) {
