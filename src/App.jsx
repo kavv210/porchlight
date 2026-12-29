@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import './App.css'
 import './HistoryControls.css'
-import VisualEvidence from './VisualEvidence'
+import VisualEvidence from './VisualEvidence.jsx'
 import { getIssueExplanation } from './data/accessibilityRules'
 const API_BASE = (
   import.meta.env.DEV
