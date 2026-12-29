@@ -3,17 +3,54 @@ import './App.css'
 import './HistoryControls.css'
 import VisualEvidence from './VisualEvidence.jsx'
 import { getIssueExplanation } from './data/accessibilityRules'
-const API_BASE = (
-  import.meta.env.DEV
-    ? (import.meta.env.VITE_LOCAL_API_URL || 'http://localhost:3001')
-    : (import.meta.env.VITE_API_URL || 'http://localhost:3001')
-).replace(/\/$/, '')
+// In production, Vercel forwards /api requests to Render under the
+// same website origin. This makes the private cookie first-party.
+const API_BASE = import.meta.env.DEV
+  ? (import.meta.env.VITE_LOCAL_API_URL || `http://${window.location.hostname}:3001`).replace(/\/$/, '')
+  : ''
 
-// Show deletion only in local development. Hosted archives remain read-only.
-const CAN_CLEAR_HISTORY = import.meta.env.DEV && ['localhost', '127.0.0.1', '[::1]'].includes(
-  new URL(API_BASE, window.location.origin).hostname
-)
 const INITIAL_HISTORY_LIMIT = 5
+
+// Create one session per browser load, even when React starts multiple
+// requests at once. No session credential is accessible to JavaScript.
+let sessionPromise = null
+
+function ensureBrowserSession() {
+  if (!sessionPromise) {
+    sessionPromise = fetch(`${API_BASE}/api/session`, {
+      method: 'POST',
+      credentials: 'include',
+      cache: 'no-store',
+      redirect: 'error',
+      headers: { 'X-Porchlight-Request': '1' }
+    }).then(async response => {
+      const data = await readApiResponse(response)
+      if (!response.ok || !data.sessionReady) {
+        throw new Error(data.message || 'Could not start your private browser session.')
+      }
+    }).catch(error => {
+      sessionPromise = null
+      throw error
+    })
+  }
+  return sessionPromise
+}
+
+// Every scan/history request automatically sends the browser's cookie.
+async function privateFetch(url, options = {}) {
+  await ensureBrowserSession()
+  const response = await fetch(url, {
+    ...options,
+    credentials: 'include',
+    cache: 'no-store',
+    redirect: 'error',
+    headers: { ...options.headers, 'X-Porchlight-Request': '1' }
+  })
+  if (response.status === 401) {
+    sessionPromise = null
+  }
+  return response
+}
 
 // Read API responses safely. Some hosting errors are HTML/plain text rather than JSON.
 async function readApiResponse(response) {
@@ -83,7 +120,7 @@ function buildComparisonPages(history) {
 }
 
 async function getComparisonReport(id, signal) {
-  const response = await fetch(`${API_BASE}/api/history/${id}`, { cache: 'no-store', signal })
+  const response = await privateFetch(`${API_BASE}/api/history/${id}`, { cache: 'no-store', signal })
   const data = await readApiResponse(response)
   if (!response.ok || !data.success || !Array.isArray(data.scan?.violations)) {
     throw new Error(data.message || 'Could not load the full audit.')
@@ -804,7 +841,7 @@ function App() {
     setHistoryError('')
 
     try {
-      const response = await fetch(`${API_BASE}/api/history`, {
+      const response = await privateFetch(`${API_BASE}/api/history`, {
         cache: 'no-store'
       })
       const data = await readApiResponse(response)
@@ -833,7 +870,7 @@ function App() {
   }
 
   async function clearHistory() {
-    if (!CAN_CLEAR_HISTORY || isScanning || isHistoryLoading || clearingHistoryRef.current) return
+    if (isScanning || isHistoryLoading || clearingHistoryRef.current || !scanHistory.length) return
 
     clearingHistoryRef.current = true
     setIsClearingHistory(true)
@@ -842,7 +879,7 @@ function App() {
     setClearHistoryMessage('')
 
     try {
-      const response = await fetch(`${API_BASE}/api/history`, {
+      const response = await privateFetch(`${API_BASE}/api/history`, {
         method: 'DELETE',
         redirect: 'error'
       })
@@ -870,7 +907,7 @@ function App() {
   async function viewPreviousScan(scanId) {
     if (clearingHistoryRef.current) return
     try {
-      const response = await fetch(
+      const response = await privateFetch(
         `${API_BASE}/api/history/${scanId}`, { cache: 'no-store' }
       )
 
@@ -936,7 +973,7 @@ function App() {
     setScanResults(null)
 
     try {
-      const response = await fetch(`${API_BASE}/api/scan`, {
+      const response = await privateFetch(`${API_BASE}/api/scan`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
@@ -1836,7 +1873,6 @@ function App() {
               <h2>Every audit, remembered.</h2>
             </div>
 
-            {CAN_CLEAR_HISTORY && (
             <button
               type="button"
               className="history-refresh history-clear-button"
@@ -1851,31 +1887,27 @@ function App() {
             >
               Clear history
             </button>
-            )}
           </div>
 
           <p className="section-description">
-            Revisit earlier reports and follow your website's progress.
+            Revisit your private reports and follow your website's progress. History is saved for this browser.
           </p>
 
-          {CAN_CLEAR_HISTORY && (
           <div id="history-clear-confirmation" hidden={!showClearConfirmation} className="history-clear-confirmation">
             {showClearConfirmation && <>
-              <h3>Clear all saved audits?</h3>
-              <p>This permanently deletes every saved audit in this database, including older audits.
-                Your current open report remains available until you start another scan.</p>
+              <h3>Clear your saved audits?</h3>
+              <p>This permanently deletes only the audits saved by this browser. Other visitors' reports are not affected. Your currently open report remains available until your next scan.</p>
               {clearHistoryError && <p className="history-error" role="alert">{clearHistoryError}</p>}
               <div className="history-clear-actions">
                 <button type="button" className="upgrade-button" onClick={cancelClearHistory}
                   disabled={isClearingHistory}>Cancel</button>
                 <button type="button" className="upgrade-button history-clear-confirm-button"
                   onClick={clearHistory} disabled={isClearingHistory || isScanning || isHistoryLoading}>
-                  {isClearingHistory ? 'Clearing...' : 'Permanently clear all'}
+                  {isClearingHistory ? 'Clearing...' : 'Permanently clear my history'}
                 </button>
               </div>
             </>}
           </div>
-          )}
           {clearHistoryMessage && <p className="history-clear-success" role="status">{clearHistoryMessage}</p>}
 
           {historyError && (
@@ -1895,8 +1927,8 @@ function App() {
           {!isHistoryLoading && scanHistory.length === 0 && !historyError && (
             <div className="history-empty">
               <span className="empty-symbol">✳</span>
-              <h3>Your archive starts with the first audit.</h3>
-              <p>Completed website scans will appear here.</p>
+              <h3>{clearHistoryMessage ? 'Your history is clear.' : 'Your archive starts with the first audit.'}</h3>
+              <p>New completed website scans will appear here.</p>
             </div>
           )}
 

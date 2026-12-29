@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://porchlight-7lmz.onrender.com/api/:path*"
+    }
+  ]
+}
