@@ -1,0 +1,141 @@
+/* PORCHLIGHT — visual evidence, isolated from the rest of the design. */
+.visual-snapshot-frame {
+  max-width: 100%;
+  min-width: 0;
+  overflow: auto;
+  border: 1px solid var(--border-strong, #a58d78);
+  border-radius: 5px;
+}
+.visual-mobile-frame { max-width: 390px; margin-inline: auto; }
+.visual-image-wrap { position: relative; width: 100%; isolation: isolate; overflow: hidden; }
+.visual-image-wrap img { display: block; width: 100%; height: auto; max-width: none; }
+.visual-marker {
+  position: absolute;
+  pointer-events: none;
+  border: 2px solid #a81821;
+  background: rgba(220, 45, 57, .08);
+  box-shadow: inset 0 0 0 1px #fff;
+  z-index: 1;
+}
+.visual-marker-selected {
+  z-index: 3;
+  border: 3px solid #06716c;
+  background: rgba(2, 126, 117, .12);
+  box-shadow: 0 0 0 2px #fff;
+}
+.visual-marker > span, .visual-marker > .visual-marker-button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  min-width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  color: white;
+  background: #98232a;
+  border: 1px solid white;
+  font: 700 12px/1 monospace;
+  padding: 2px;
+}
+.visual-marker-selected > span, .visual-marker-selected > .visual-marker-button { background: #086862; }
+
+@media screen {
+  .visual-snapshot-frame { max-height: 65vh; overscroll-behavior: contain; }
+  .visual-marker > .visual-marker-button {
+    pointer-events: auto;
+    transform: none;
+    box-sizing: border-box;
+    min-width: 28px;
+    min-height: 28px;
+    border-radius: 4px;
+    cursor: pointer;
+    padding: 3px;
+  }
+  .visual-marker > .visual-marker-button:hover,
+  .visual-marker > .visual-marker-button:focus-visible {
+    background: #086862;
+    outline: 2px solid white;
+    outline-offset: 1px;
+  }
+  .visual-snapshot-frame:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  .visual-zoom-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-bottom: 12px; }
+  .visual-zoom-controls button[aria-pressed="true"] { border: 2px solid var(--gold); background: var(--surface-2); }
+  .visual-fallback-note { font-size: var(--support-size, .9375rem); }
+
+  .visual-capture-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 16px 0 6px;
+    color: var(--ink);
+    min-height: 44px;
+    font: 600 var(--label-size, .875rem)/1.5 var(--mono);
+    cursor: pointer;
+  }
+  .visual-capture-option input { width: 20px; height: 20px; accent-color: var(--gold); flex: none; }
+  .visual-capture-note { font-size: var(--support-size, .9375rem); margin: 0 0 16px; }
+  .visual-evidence { min-width: 0; }
+  .visual-section-heading h3 { font-size: clamp(25px, 3.4vw, 37px); margin: 9px 0; }
+  .visual-controls { display: flex; flex-wrap: wrap; gap: 9px; margin: 18px 0; }
+  .visual-controls button[aria-pressed="true"] {
+    border: 2px solid var(--gold);
+    background: var(--surface-2);
+  }
+  .visual-evidence-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+  .visual-figure { margin: 0; min-width: 0; }
+  .visual-figure figcaption { color: var(--ink-2); font-size: var(--label-size, .875rem); margin: 10px 0 0; }
+  .visual-finding-panel { min-width: 0; padding: 15px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface-2); }
+  .visual-finding-panel h4 { font-size: 1.2rem; margin: 0 0 10px; }
+  .visual-finding-panel p { font-size: var(--support-size, .9375rem); }
+  .visual-finding-list { list-style: none; padding: 4px; margin: 12px 0; display: grid; gap: 8px; max-height: 45vh; overflow: auto; }
+  .visual-finding-list button {
+    display: flex;
+    width: 100%;
+    gap: 10px;
+    text-align: left;
+    align-items: flex-start;
+    min-height: 44px;
+    padding: 9px;
+    border-radius: 4px;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--border-strong);
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+  .visual-finding-list button[aria-pressed="true"] { border: 2px solid var(--gold); }
+  .visual-finding-number {
+    background: #98232a; color: #fff; border-radius: 50%;
+    display: grid; place-items: center; flex: none; width: 24px; height: 24px;
+    font: 700 13px/1 var(--mono);
+  }
+  .visual-finding-list button[aria-pressed="true"] .visual-finding-number { background: #086862; }
+  .visual-finding-list strong { display: block; font-family: var(--mono); }
+  .visual-finding-list small { display: block; font-size: var(--label-size, .875rem); line-height: 1.5; color: var(--ink-2); }
+  .visual-selected-rule { margin-top: 12px; color: var(--ink); }
+  .visual-selected-rule pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .visual-note { margin-top: 20px; }
+  .app .visual-evidence :is(button, a):focus-visible,
+  .app .visual-capture-option input:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  @media (max-width: 1000px) {
+    .visual-evidence-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+}
+
+@media print {
+  .visual-evidence, .visual-capture-option, .visual-capture-note { display: none !important; }
+  .visual-pdf-section { break-before: page; }
+  .visual-pdf-snapshot .visual-snapshot-frame { overflow: hidden; max-height: none; }
+  .visual-pdf-snapshot { margin: 14pt 0; }
+  .visual-pdf-snapshot h3 { break-after: avoid; }
+  .visual-pdf-snapshot .visual-snapshot-frame { max-width: 165mm; break-inside: avoid; }
+  .visual-pdf-snapshot .visual-mobile-frame { max-width: 78mm; }
+  .visual-pdf-snapshot li { break-inside: avoid; font-size: 9pt; overflow-wrap: anywhere; }
+  .visual-pdf-snapshot .visual-marker { border: 1.5pt solid #98232a !important; }
+  .visual-pdf-snapshot .visual-marker > span { min-width: 13px; height: 13px; font-size: 9px; }
+}
