@@ -66,20 +66,20 @@
 }
 
 .app.theme-dark {
-  --bg: #19151c;
-  --surface: #241e28;
-  --surface-2: #302633;
-  --surface-3: #3b2e3d;
-  --surface-glass: rgba(36, 30, 40, .82);
+  --bg: #0b090e;
+  --surface: #141119;
+  --surface-2: #1d1723;
+  --surface-3: #292031;
+  --surface-glass: rgba(20, 17, 25, .95);
 
-  --ink: #f3eae5;
-  --ink-2: #d4c6d1;
-  --muted: #b5a8b4;
-  --faint: #928592;
+  --ink: #f5eee8;
+  --ink-2: #ddd0e0;
+  --muted: #beb2c3;
+  --faint: #a99cad;
 
-  --plum: #c2a2cb;
+  --plum: #c9acd5;
   --plum-dark: #ead8ec;
-  --plum-soft: #392d3e;
+  --plum-soft: #34233e;
   --lavender: #a88bb4;
 
   --gold: #d3ad78;
@@ -92,9 +92,9 @@
   --shadow: 0 18px 55px rgba(0, 0, 0, .22);
   --shadow-small: 0 8px 25px rgba(0, 0, 0, .18);
 
-  --gradient-primary: linear-gradient(125deg, #4b3652, #765b80);
-  --gradient-warm: linear-gradient(135deg, #302633, #392e3e);
-  --gradient-card: linear-gradient(145deg, #2b2430, #241e28);
+  --gradient-primary: linear-gradient(125deg, #302039, #543864);
+  --gradient-warm: linear-gradient(135deg, #16101c, #24192d);
+  --gradient-card: linear-gradient(145deg, #1d1723, #141119);
   --gradient-gold: linear-gradient(120deg, #a77b4d, #d4b27e);
 }
 
@@ -182,8 +182,8 @@
   background:
     radial-gradient(
       560px circle at var(--pointer-x, 50%) var(--pointer-y, 20%),
-      rgba(171, 125, 186, .19),
-      rgba(196, 151, 99, .10) 40%,
+      rgba(140, 95, 160, .10),
+      rgba(160, 115, 70, .035) 40%,
       transparent 74%
     );
 }
@@ -941,22 +941,59 @@
   filter: brightness(1.12);
 }
 
-.scanner-footnote {
-  display: flex;
-  align-items: flex-start;
+.scanner-support-area {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 13px;
+  width: 100%;
+  min-width: 0;
+  margin-top: 22px;
+}
+
+.scanner-evidence-toggle {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: start;
+  min-height: 44px;
+  font: 600 var(--label-size, .875rem)/1.6 var(--mono);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.scanner-evidence-toggle input {
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--gold);
+}
+
+.scanner-evidence-toggle input:disabled {
+  cursor: not-allowed;
+}
+
+.scanner-support-copy {
+  grid-column: 2 / -1;
+  display: grid;
   gap: 12px;
-  margin-top: 17px;
-}
-
-.scanner-footnote span {
-  color: var(--gold);
-  font-size: 17px;
-}
-
-.scanner-footnote p {
-  max-width: 600px;
+  min-width: 0;
+  width: 100%;
   margin: 0;
-  font-size: 12px;
+}
+
+.app .scanner-support-copy p {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  text-align: left;
+  font-size: var(--support-size, .9375rem);
+  line-height: 1.7;
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 
 .message {
@@ -2776,7 +2813,36 @@
    PRINT
 ========================= */
 
+@media print {
+  .sidebar,
+  .topbar,
+  .cursor-trail-layer,
+  .theme-toggle,
+  .accessibility-toggle,
+  .history-refresh,
+  .scan-form,
+  .contact-section,
+  .footer {
+    display: none !important;
+  }
 
+  .main-content {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  .app {
+    color: #000;
+    background: #fff;
+  }
+
+  .issue-card,
+  .report-container {
+    break-inside: avoid;
+    box-shadow: none;
+  }
+}
 
 /* =========================================================
    PORCHLIGHT — EDITORIAL MOTION FINISH
@@ -3084,7 +3150,33 @@
   .manual-task { grid-template-columns: 1fr; gap: 6px; }
 }
 /* Print only the dedicated full audit, regardless of the on-screen filters. */
-
+@media print {
+  @page { margin: 15mm; }
+  .app::before, .app > :not(.main-content) { display: none !important; }
+  .main-content > :not(#results), #results > :not(.print-report) { display: none !important; }
+  .app, .main-content, #results, .print-report {
+    position: static !important;
+    color: #171717 !important;
+    background: white !important;
+    overflow: visible !important;
+    height: auto !important;
+    min-height: 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  .print-report { display: block !important; font: 11pt/1.45 Arial, sans-serif; }
+  .print-report h1, .print-report h2, .print-report p, .print-report li {
+    color: #171717 !important;
+    overflow-wrap: anywhere;
+  }
+  .print-report h1 { font-size: 23pt; }
+  .print-report h2 { font-size: 15pt; margin: 16pt 0 5pt; break-after: avoid; }
+  .print-report pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 9pt; background: #f3f3f3; padding: 5pt; }
+  .print-issue { border-top: 1px solid #999; }
+}
 
 /* =====================================================
    PORCHLIGHT — READABILITY & WORKSPACE REFINEMENT
@@ -3103,10 +3195,10 @@
   }
 
   .app.theme-dark {
-    --ambient-plum: rgba(164, 109, 191, .25);
-    --ambient-gold: rgba(187, 132, 66, .16);
-    --ambient-rose: rgba(157, 91, 128, .21);
-    --faint: #b4a6b2;
+    --ambient-plum: rgba(100, 49, 132, .12);
+    --ambient-gold: rgba(164, 115, 65, .06);
+    --ambient-rose: rgba(110, 42, 76, .08);
+    --faint: #a99cad;
   }
 
   .app.text-large {
@@ -3265,7 +3357,7 @@
     color: #382d35;
     border-color: #eee3d5;
   }
-  .app.theme-dark .theme-toggle span { color: #6d472c; }
+  .app.theme-dark .theme-toggle span { color: #ded5e4; }
   .app .accessibility-toggle {
     background: var(--surface);
     color: var(--ink);
@@ -3323,7 +3415,97 @@
 /* =====================================================
    COMPLETE A4 TECHNICAL REPORT
 ===================================================== */
-
+@media print {
+  @page { size: A4; margin: 16mm; }
+  .app::after { display: none !important; }
+  .print-report {
+    font: 10.5pt/1.55 Arial, sans-serif !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .pdf-header {
+    display: flex; justify-content: space-between; align-items: baseline;
+    gap: 12px; border-bottom: 2px solid #b69a70; padding-bottom: 12px;
+    margin-bottom: 23px;
+  }
+  .pdf-brand { font: 700 25pt Georgia, serif; color: #53394f; }
+  .pdf-subtitle, .pdf-eyebrow {
+    font: 700 8.5pt Consolas, monospace; letter-spacing: .08em; color: #806344;
+  }
+  .pdf-intro { margin-bottom: 24px; }
+  .print-report .pdf-intro h1 {
+    font: 700 28pt/1.15 Georgia, serif; color: #53394f !important; margin: 9pt 0;
+  }
+  .pdf-website { overflow-wrap: anywhere; font-weight: 600; font-size: 12pt; }
+  .pdf-meta {
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
+    border-top: 1px solid #ded5ce; padding-top: 8px; font: 9pt Consolas, monospace;
+  }
+  .pdf-section { margin: 20px 0; break-inside: avoid; }
+  .print-report .pdf-section h2, .print-report .pdf-manual-section h2 {
+    font: 700 17pt Georgia, serif; color: #53394f !important; margin: 0 0 12px;
+  }
+  .pdf-stat-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin-bottom: 14px; }
+  .pdf-stat-card { padding: 12px; background: #f5f0eb; border-top: 4px solid #b69a70; }
+  .pdf-stat-card span { display: block; font-size: 9pt; }
+  .pdf-stat-card strong { font: 700 28pt Georgia, serif; display: block; margin-top: 6px; }
+  .pdf-stacked-bar { display: flex; height: 17px; background: #eee8e3; overflow: hidden; border-radius: 3px; }
+  .pdf-chart-legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; font-size: 9pt; }
+  .pdf-chart-legend span { display: inline-flex; gap: 5px; align-items: center; }
+  .pdf-chart-legend i { display: inline-block; width: 9px; height: 9px; }
+  .pdf-bar-row { display: grid; grid-template-columns: 85px 1fr 28px; align-items: center; gap: 10px; margin: 8px 0; }
+  .pdf-bar-track { height: 12px; background: #eee8e3; border-radius: 3px; overflow: hidden; }
+  .pdf-bar-fill { height: 100%; border-radius: 3px; }
+  .pdf-notice { padding: 12px 15px; background: #f5efe3; border-left: 3px solid #b69a70; margin: 18px 0; break-inside: avoid; }
+  .pdf-notice p { margin-bottom: 0; }
+  .print-report .pdf-findings-title { font: 700 21pt Georgia, serif; color: #53394f !important; margin: 24px 0 12px; }
+  .pdf-issue { border: 1px solid #ded5ce; border-left: 4px solid #8d789f; padding: 14px; margin: 14px 0; background: white; break-inside: auto; }
+  .pdf-issue-heading { display: flex; align-items: center; justify-content: space-between; font-size: 9pt; gap: 9px; break-after: avoid; }
+  .print-report .pdf-issue h2 { font: 700 15pt Georgia, serif; color: #53394f !important; margin: 10px 0 5px; }
+  .print-report h3, .print-report h4 { font: 700 11pt Arial,sans-serif; color: #53394f !important; margin: 11px 0 4px; break-after: avoid; }
+  .pdf-badge { display: inline-block; padding: 4px 8px; border-radius: 3px; font: 700 9pt Consolas,monospace; }
+  .pdf-issue.pdf-critical { border-left-color: #a72e37; }
+  .pdf-badge.pdf-critical { color: #852b37; background: #f9e0e3; }
+  .pdf-issue.pdf-serious { border-left-color: #b86632; }
+  .pdf-badge.pdf-serious { color: #8e421d; background: #fae9dc; }
+  .pdf-issue.pdf-moderate { border-left-color: #b49442; }
+  .pdf-badge.pdf-moderate { color: #705816; background: #f7efcf; }
+  .pdf-issue.pdf-minor { border-left-color: #85709b; }
+  .pdf-badge.pdf-minor { color: #624876; background: #eee5f4; }
+  .pdf-badge.pdf-unknown { color: #333; background: #eee; }
+  .pdf-recommendation { background: #edf4ee; border-left: 3px solid #34785b; padding: 8px 12px; margin: 12px 0; }
+  .pdf-recommendation h3, .pdf-testing-tip h3 { margin-top: 0; }
+  .pdf-recommendation p, .pdf-testing-tip p { margin-bottom: 0; }
+  .pdf-rule,.pdf-reference { font-size: 9pt; overflow-wrap: anywhere; }
+  .pdf-code-section { margin: 13px 0; break-inside: auto; }
+  .pdf-code-label {
+    font: 700 9pt Consolas, monospace; padding: 7px 10px; background: #e7e0e8;
+    color: #53394f; border-radius: 3px 3px 0 0; break-after: avoid;
+  }
+  .pdf-code-label.bad { background: #f3dce0; color: #852b37; }
+  .pdf-code-label.good { background: #dcece1; color: #295b3e; }
+  .print-report pre, .print-report pre code {
+    font: 9pt/1.55 Consolas, 'Courier New',monospace;
+    color: #282329 !important; white-space: pre-wrap; overflow-wrap: anywhere;
+    word-break: break-word; max-width: 100%;
+  }
+  .print-report pre {
+    border: 1px solid #ded5df; margin: 0 0 11px; padding: 9px; background: #f5f2f6;
+    height: auto; max-height: none; overflow: visible; break-inside: auto;
+  }
+  .print-report .pdf-code-bad { background: #fff1f1; border-left: 3px solid #b44d57; }
+  .print-report .pdf-code-good { background: #eff7f0; border-left: 3px solid #47815a; }
+  .pdf-affected-node { border: 1px solid #ddd3df; padding: 12px; margin: 11px 0; background: #faf8f6; break-inside: auto; }
+  .pdf-testing-tip { background: #f0eaf3; padding: 10px; border-left: 3px solid #88699e; margin: 12px 0; }
+  .pdf-manual-section { margin-top: 25px; }
+  .pdf-checklist { border-collapse: collapse; width: 100%; font-size: 10pt; margin: 12px 0; }
+  .pdf-checklist th, .pdf-checklist td { border: 1px solid #ded5ce; text-align: left; padding: 8px; }
+  .pdf-checklist thead { background: #eee5ec; display: table-header-group; }
+  .pdf-checklist tr { break-inside: avoid; }
+  .pdf-manual-item { border-left: 3px solid #ba9a50; background: #faf5e9; padding: 11px; margin: 10px 0; }
+  .pdf-footer { display: block !important; border-top: 2px solid #b69a70; padding-top: 15px; margin-top: 27px; text-align: center; font-size: 9pt; break-inside: avoid; }
+  .pdf-footer strong { font: 700 16pt Georgia, serif; color: #53394f; }
+}
 
 /* =========================================================
    PORCHLIGHT — SLIDING WORKSPACE & REFINED CONTROLS
@@ -3337,8 +3519,15 @@
     --hover-gold-glow: rgba(184, 139, 74, .42);
   }
   .app.theme-dark {
-    --hover-ink-glow: rgba(211, 165, 229, .45);
-    --hover-gold-glow: rgba(227, 187, 112, .46);
+    --hover-ink-glow: rgba(211, 165, 229, .26);
+    --hover-gold-glow: rgba(227, 187, 112, .28);
+  }
+  .app.theme-dark:not(.high-contrast) .sidebar,
+  .app.theme-dark:not(.high-contrast) .contact-section {
+    background: linear-gradient(160deg, #201627, #100c15);
+  }
+  .app.theme-dark:not(.high-contrast) .stat-featured {
+    background: linear-gradient(145deg, #34233e, #1b1122);
   }
 
   /* The sidebar remains mounted so the slide can animate.
@@ -3533,9 +3722,20 @@
     background: #e9d9be;
     transition: background .3s ease;
   }
+  .app.theme-dark .theme-toggle {
+    background: #17111d;
+    border-color: #96839f;
+  }
+  .app.theme-dark .theme-toggle .light-label {
+    color: #ded5e4 !important;
+  }
+  .app.theme-dark .theme-toggle .dark-label {
+    color: #ffffff !important;
+    font-weight: 700;
+  }
   .app.theme-dark .theme-toggle .theme-switch-track {
-    background: #574262;
-    border-color: #a088ad;
+    background: #493353;
+    border-color: #b9a1c8;
   }
   .app .theme-toggle .theme-switch-thumb {
     position: absolute;
@@ -3555,8 +3755,8 @@
   }
   .app.theme-dark .theme-toggle .theme-switch-thumb {
     transform: translateX(22px);
-    background: #e9d7ed;
-    color: #3d2949;
+    background: #f1e7f5;
+    color: #291b32 !important;
   }
   .app .theme-toggle:hover,
   .app.theme-dark .theme-toggle:hover {
@@ -3699,663 +3899,35 @@
   }
 }
 
-
-
-/* =========================================================
-   PORCHLIGHT — PERSISTENT GRADIENT & RESPONSIVE TEXT GLOW
-   Only affects the screen; the professional PDF is unchanged.
-========================================================= */
-@media screen {
-  /* A permanent base tint means the page never falls back to plain white.
-     The fixed attachment gives the same gradient while scrolling. */
-  .app {
-    --page-gradient: linear-gradient(125deg,
-      #f9eee1 0%, #ead8e9 36%, #f3e1cd 70%, #eee0ea 100%);
-    --ambient-plum: rgba(148, 92, 164, .34);
-    --ambient-gold: rgba(212, 165, 91, .34);
-    --ambient-rose: rgba(193, 116, 150, .25);
-    --text-glow-near: rgba(116, 75, 134, .37);
-    --text-glow-far: rgba(187, 132, 71, .50);
-    background-color: var(--bg);
-    background-image: var(--page-gradient);
-    background-size: cover;
-    background-attachment: fixed;
-    background-repeat: no-repeat;
-  }
-  .app.theme-dark {
-    --page-gradient: linear-gradient(125deg,
-      #1c1721 0%, #382844 36%, #302327 70%, #2b1f38 100%);
-    --ambient-plum: rgba(164, 101, 190, .32);
-    --ambient-gold: rgba(193, 132, 66, .25);
-    --ambient-rose: rgba(166, 95, 140, .25);
-    --text-glow-near: rgba(234, 192, 250, .52);
-    --text-glow-far: rgba(245, 194, 113, .40);
-  }
-
-  /* Continuous, mouse-independent ambient light.
-     The negative stacking layer is above the app's base gradient but behind
-     the original mouse spotlight, cards, navigation and text. */
-  .app::after {
-    content: '';
-    position: fixed;
-    inset: -18%;
-    z-index: -1;
-    pointer-events: none;
-    background:
-      radial-gradient(ellipse at 18% 27%, var(--ambient-plum) 0%, transparent 57%),
-      radial-gradient(ellipse at 84% 35%, var(--ambient-gold) 0%, transparent 60%),
-      radial-gradient(ellipse at 56% 88%, var(--ambient-rose) 0%, transparent 57%);
-    opacity: .9;
-    transform-origin: center;
-    animation: porchlight-infinite-light 18s ease-in-out infinite alternate;
-  }
-  @keyframes porchlight-infinite-light {
-    0% { transform: translate3d(-6%, -3%, 0) scale(1.03); opacity: .85; }
-    50% { transform: translate3d(5%, 4%, 0) scale(1.14); opacity: 1; }
-    100% { transform: translate3d(-2%, 7%, 0) scale(1.06); opacity: .9; }
-  }
-
-  /* Surface text remains readable and the independent mouse spotlight
-     stays visible over the slow background glow. */
-  .app::before {
-    z-index: 0;
-    opacity: 1;
-    background: radial-gradient(
-      490px circle at var(--pointer-x, 50%) var(--pointer-y, 20%),
-      rgba(135, 81, 145, .24) 0%,
-      rgba(201, 150, 88, .15) 38%,
-      transparent 73%
-    );
-  }
-  .app.theme-dark::before {
-    background: radial-gradient(
-      530px circle at var(--pointer-x, 50%) var(--pointer-y, 20%),
-      rgba(183, 122, 207, .25) 0%,
-      rgba(219, 168, 102, .14) 38%,
-      transparent 73%
-    );
-  }
-
-  /* The high-contrast preference is intentionally free of decorative tint. */
-  .app.high-contrast {
-    background-image: none;
-    background-color: var(--bg);
-  }
-  .app.high-contrast::before,
-  .app.high-contrast::after,
-  .app.high-contrast .cursor-trail-layer { display: none !important; }
-
-  /* Hide ornamental moving elements, not just freeze their keyframes.
-     The sun graphic remains as a still image to preserve the hero layout. */
-  .app.reduced-motion :is(
-    .hero-floating-words, .editorial-marquee, .hero-orbit, .hero-star,
-    .sidebar-mark, .contact-decoration, .cursor-trail-layer
-  ) {
-    display: none !important;
-  }
-  .app.reduced-motion::before { display: none !important; }
-  .app.reduced-motion::after {
-    animation: none !important;
-    transform: none;
-    opacity: .9;
-  }
-
-  /* Hover feedback is intentionally visible on headings, small labels,
-     paragraph text, links and controls. Using any-hover also supports
-     a mouse connected to a touch-capable device. */
-  @media (any-hover: hover) {
-    .app:not(.high-contrast) .main-content :is(
-      h1, h2, h3, h4, p, .eyebrow, .stat-caption, .rule-id,
-      .history-id, .section-note, .node-label, .history-date,
-      .explanation-item strong
-    ),
-    .app:not(.high-contrast) :is(.logo, .expanded-wordmark, .sidebar-nav a, .footer-logo) {
-      transition: color .22s ease, text-shadow .25s ease,
-                  transform .25s var(--ease), translate .22s var(--ease);
-      transform-origin: left center;
-    }
-
-    /* A crisp change of colour and an unmistakable two-layer glow. */
-    .app:not(.high-contrast) .main-content :is(
-      h1, h2, h3, h4, p, .eyebrow, .stat-caption, .rule-id,
-      .history-id, .section-note, .node-label, .history-date,
-      .explanation-item strong
-    ):hover {
-      color: var(--plum);
-      text-shadow: 0 0 6px var(--text-glow-near),
-                   0 0 18px var(--text-glow-far);
-    }
-    .app:not(.high-contrast) .hero-copy h1:hover em {
-      text-shadow: 0 0 8px var(--text-glow-near), 0 0 22px var(--text-glow-far);
-    }
-
-    /* Featured cards and the plum contact panel always retain light text. */
-    .app:not(.high-contrast) .main-content :is(.contact-section, .stat-featured) :is(
-      h1, h2, h3, h4, p, .eyebrow, .stat-caption, strong
-    ):hover {
-      color: #fff8ef !important;
-      text-shadow: 0 0 8px rgba(252, 231, 204, .5), 0 0 18px rgba(215, 166, 220, .45);
-    }
-
-    /* Text pop uses transforms rather than font-size changes; no reflow. */
-    .app:not(.reduced-motion):not(.high-contrast) .main-content :is(
-      h1, h2, h3, h4, .eyebrow, .stat-caption,
-      .history-id, .rule-id, .section-note
-    ):hover {
-      translate: none;
-      transform: translate3d(0, -3px, 0) scale(1.035);
-    }
-    .app:not(.reduced-motion):not(.high-contrast) .main-content p:hover {
-      translate: none;
-      transform: translate3d(0, -2px, 0) scale(1.014);
-    }
-
-    .app:not(.high-contrast) :is(
-      .logo, .expanded-wordmark, .sidebar-nav a, .footer-logo,
-      .main-content a, .main-content button, .sidebar-edge-toggle
-    ):hover {
-      text-shadow: 0 0 7px var(--text-glow-near), 0 0 15px var(--text-glow-far);
-    }
-    .app:not(.reduced-motion):not(.high-contrast) :is(
-      .logo, .expanded-wordmark, .footer-logo
-    ):hover {
-      transform: scale(1.035);
-      translate: 0 -2px;
-    }
-    .app:not(.reduced-motion):not(.high-contrast) .main-content :is(
-      .theme-toggle, .accessibility-toggle, .upgrade-button,
-      .scan-button, .history-view-button, .hero-link
-    ):hover {
-      translate: 0 -3px;
-      box-shadow: 0 3px 20px var(--text-glow-near);
-    }
-
-    /* Feedback remains instantly perceptible in reduced-motion mode;
-       only the motion is removed, not the hover colour/glow. */
-    .app.reduced-motion :is(
-      h1, h2, h3, h4, p, .eyebrow, .stat-caption, .rule-id,
-      .history-id, .section-note, .logo, .expanded-wordmark,
-      .footer-logo, .sidebar-nav a, .main-content a, .main-content button
-    ):hover {
-      transform: none !important;
-      translate: none !important;
-      scale: none !important;
-      transition: none !important;
-    }
-  }
-
-  .app.reduced-motion :is(.stat-card, .analytics-panel, .history-card, .learning-card, .issue-card):hover {
-    transform: none !important;
-    translate: none !important;
-  }
-
-  /* Respect the operating system setting even if the user previously
-     saved an explicit preference in Porchlight. */
-  @media (prefers-reduced-motion: reduce) {
-    .app :is(
-      .hero-floating-words, .editorial-marquee, .hero-orbit, .hero-star,
-      .sidebar-mark, .contact-decoration, .cursor-trail-layer
-    ) { display: none !important; }
-    .app::before { display: none !important; }
-    .app::after {
-      animation: none !important;
-      transform: none;
-      opacity: .9;
-    }
-    .app :is(.stat-card, .analytics-panel, .history-card, .learning-card, .issue-card):hover {
-      transform: none !important;
-      translate: none !important;
-    }
-    .app :is(
-      h1, h2, h3, h4, p, .eyebrow, .stat-caption, .rule-id,
-      .history-id, .section-note, .logo, .expanded-wordmark,
-      .footer-logo, .sidebar-nav a, .main-content a, .main-content button
-    ):hover {
-      transform: none !important;
-      translate: none !important;
-      scale: none !important;
-      transition: none !important;
-    }
-  }
-}
-
-
-/* ============================================================
-   PART 2 — A4 PDF REPORT
-   Separate from the dashboard: no sidebar, gradients, animations,
-   dark-mode colours or screen-size rules can affect this layout.
-   ============================================================ */
-
 @media print {
-  @page {
-    size: A4 portrait;
-    margin: 15mm;
-  }
-
-  /* Vite's default index.css may centre the app or set a minimum width. */
-  html, body, #root {
-    display: block !important;
-    width: auto !important;
-    min-width: 0 !important;
-    max-width: none !important;
-    height: auto !important;
-    min-height: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    overflow: visible !important;
-    background: #fff !important;
-    color: #202029 !important;
-  }
-
-  .app {
-    display: none !important;
-  }
-
-  .print-report {
-    display: block !important;
-    width: 100%;
-    max-width: none;
-    margin: 0;
-    padding: 0;
-    color: #202029;
-    background: #fff;
-    font: 10.5pt/1.42 Arial, sans-serif;
-    text-align: left;
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
-    overflow-wrap: anywhere;
-  }
-
-  .print-report *, .print-report *::before, .print-report *::after {
-    box-sizing: border-box;
-    animation: none !important;
-    transition: none !important;
-    text-shadow: none !important;
-    box-shadow: none !important;
-  }
-
-  .print-report h1, .print-report h2, .print-report h3, .print-report h4 {
-    color: #3e2a45;
-    line-height: 1.22;
-    break-after: avoid;
-    page-break-after: avoid;
-  }
-
-  .print-report h1 {
-    font: bold 27pt/1.1 Georgia, serif;
-    margin: 14pt 0 5pt;
-  }
-
-  .print-report h2 {
-    font: bold 17pt/1.2 Georgia, serif;
-    margin: 16pt 0 7pt;
-    padding-bottom: 5pt;
-    border-bottom: 1pt solid #c9b5ca;
-  }
-
-  .print-report h3 {
-    font-size: 13pt;
-    margin: 12pt 0 5pt;
-  }
-
-  .print-report h4 {
-    font-size: 10.5pt;
-    margin: 9pt 0 3pt;
-  }
-
-  .print-report p {
-    margin: 0 0 7pt;
-    orphans: 2;
-    widows: 2;
-  }
-
-  /* A new page is used only for the major report chapters. */
-  .print-report .pdf-new-page {
-    break-before: page;
-    page-break-before: always;
-    margin-top: 0;
-  }
-
-  .pdf-header {
-    border-bottom: 2pt solid #b19463;
-    padding-bottom: 7pt;
-    margin-bottom: 6pt;
-  }
-
-  .pdf-header strong {
-    font: bold 17pt Georgia, serif;
-    color: #49324e;
-    margin-right: 12pt;
-  }
-
-  .pdf-header span {
-    font: bold 8pt Arial, sans-serif;
-    color: #66513e;
-    letter-spacing: .6pt;
-  }
-
-  .pdf-lead {
-    color: #685a69;
-    font-size: 11pt;
-  }
-
-  /* Use tables for alignment: reliable across printed pages. */
-  .print-report table {
-    width: 100%;
-    border-collapse: collapse;
-    table-layout: fixed;
-    font-size: 10pt;
-    margin: 7pt 0 10pt;
-  }
-
-  .print-report th, .print-report td {
-    text-align: left;
-    vertical-align: top;
-    overflow-wrap: anywhere;
-    padding: 5pt 6pt;
-    border: .6pt solid #d9cfdc;
-  }
-
-  .print-report thead {
-    display: table-header-group;
-  }
-
-  .print-report thead th {
-    background: #ebe3ed;
-    color: #3e2a45;
-  }
-
-  .print-report tr {
-    break-inside: avoid;
-    page-break-inside: avoid;
-  }
-
-  .pdf-meta th {
-    width: 27%;
-    background: #f4eff5;
-  }
-
-  .pdf-meta {
-    break-inside: avoid;
-  }
-
-  .pdf-kpis {
-    break-inside: avoid;
-  }
-
-  .pdf-kpis td {
-    width: 33.333%;
-    background: #f4eff5;
-    border-top: 3pt solid #82638b;
-    padding: 8pt;
-  }
-
-  .pdf-kpis span {
-    display: block;
-    font-weight: bold;
-    color: #59435e;
-  }
-
-  .pdf-kpis strong {
-    display: block;
-    font: bold 23pt Georgia, serif;
-    margin-top: 4pt;
-    color: #3e2a45;
-  }
-
-  /* Horizontal charts: exact counts and percentages are always printed. */
-  .pdf-chart caption {
-    font-weight: bold;
-    text-align: left;
-    color: #49324e;
-    padding: 2pt 0 4pt;
-    break-after: avoid;
-  }
-
-  .pdf-chart-name { width: 31%; }
-  .pdf-chart-value { width: 19%; }
-
-  .pdf-chart th, .pdf-chart td {
-    border: none;
-    border-bottom: .5pt solid #e4dce6;
-    vertical-align: middle;
-    padding: 3pt 4pt;
-    font-size: 9.5pt;
-  }
-
-  .pdf-chart .pdf-number {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .pdf-track {
-    width: 100%;
-    height: 8pt;
-    background: #efeaf1;
-    border: .5pt solid #d8cedb;
-  }
-
-  .pdf-fill {
-    height: 100%;
-  }
-
-  .pdf-note, .pdf-fix {
-    border-left: 3pt solid #b19463;
-    background: #f7f2e7;
-    padding: 7pt 9pt;
-    margin: 9pt 0;
-    break-inside: avoid;
-  }
-
-  .pdf-plan th:first-child { width: 23%; }
-  .pdf-plan th:last-child { width: 22%; }
-  .pdf-checklist th:last-child { width: 28%; }
-
-  /* Technical findings can span pages; only the small labels stay together. */
-  .pdf-issue {
-    margin: 15pt 0 19pt;
-    padding-top: 8pt;
-    border-top: 1.5pt solid #bda9c1;
-    break-inside: auto;
-  }
-
-  .pdf-finding-label {
-    font-size: 9pt;
-    font-weight: bold;
-    color: #65576a;
-    break-after: avoid;
-  }
-
-  .pdf-badge {
-    display: inline-block;
-    font-size: 9pt;
-    font-weight: bold;
-    padding: 2pt 5pt;
-    margin-right: 5pt;
-    border: .5pt solid currentColor;
-  }
-
-  .pdf-badge.critical { color: #8a2034; background: #f9e5e9; }
-  .pdf-badge.serious { color: #8b3c19; background: #faeadd; }
-  .pdf-badge.moderate { color: #70530d; background: #f9f0d4; }
-  .pdf-badge.minor { color: #594179; background: #efe7f5; }
-  .pdf-badge.unknown { color: #454b54; background: #eeeff1; }
-
-  .pdf-detail {
-    font-size: 9.5pt;
-    color: #5c5060;
-    overflow-wrap: anywhere;
-  }
-
-  .pdf-fix {
-    background: #edf5ef;
-    border-left-color: #28704e;
-  }
-
-  .pdf-fix h4 { margin-top: 0; }
-  .pdf-fix p { margin-bottom: 0; }
-
-  /* Long captured HTML wraps instead of overflowing or being cut off.
-     Avoid keeping a whole code block together: some are longer than a page. */
-  .pdf-code {
-    margin: 7pt 0 9pt;
-    break-inside: auto;
-  }
-
-  .pdf-code h4 {
-    padding: 4pt 6pt;
-    margin: 0;
-    background: #e9e1ed;
-    font: bold 9pt Arial, sans-serif;
-    break-after: avoid;
-  }
-
-  .print-report pre {
-    display: block;
-    width: 100%;
-    max-width: 100%;
-    height: auto;
-    max-height: none;
-    overflow: visible;
-    margin: 0;
-    padding: 6pt;
-    border: .6pt solid #d9cfdc;
-    background: #f7f4f8;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    word-break: break-word;
-    font: 9pt/1.4 Consolas, 'Courier New', monospace;
-    color: #29242c;
-    break-inside: auto;
-    orphans: 2;
-    widows: 2;
-  }
-
-  .print-report pre code {
-    font: inherit;
-    color: inherit;
-    white-space: inherit;
-    overflow-wrap: anywhere;
-    word-break: break-word;
-  }
-
-  .pdf-code.bad h4 { background: #f6dce2; color: #842e3d; }
-  .pdf-code.bad pre { background: #fff3f4; }
-  .pdf-code.good h4 { background: #dceee2; color: #25583e; }
-  .pdf-code.good pre { background: #f0f8f2; }
-
-  .pdf-node {
-    margin: 10pt 0;
-    padding-left: 8pt;
-    border-left: 1.5pt solid #c4b4c8;
-    break-inside: auto;
-  }
-
-  .pdf-manual-item {
-    border-left: 2pt solid #b19463;
-    padding: 4pt 7pt;
-    margin: 6pt 0;
-  }
-
-  .pdf-footer {
-    border-top: 2pt solid #b19463;
-    padding-top: 8pt;
-    margin-top: 15pt;
-    color: #49324e;
-    break-inside: avoid;
-  }
-  .app a.skip-link:not(:focus-visible) {
-  visibility: hidden !important;
-  position: absolute !important;
-  opacity: 0 !important;
-  }
-  @media screen {
-  .app:not(.high-contrast)::after {
-    filter: opacity(0.45);
-  }
-  }
+  .sidebar-edge-toggle, .sidebar-scrim, .expanded-wordmark { display: none !important; }
 }
+
+
+/* Optional visitor display preferences */
 @media screen {
-  .app.theme-dark:not(.high-contrast) {
-    --bg: #0b090e;
-    --surface: #141119;
-    --surface-2: #1d1723;
-    --surface-3: #292031;
-    --surface-glass: rgba(20, 17, 25, .95);
-
-    --ink: #f5eee8;
-    --ink-2: #ddd0e0;
-    --muted: #beb2c3;
-    --faint: #a99cad;
-
-    --plum: #c9acd5;
-    --plum-dark: #ead8ec;
-    --plum-soft: #34233e;
-
-    --gradient-primary: linear-gradient(125deg, #302039, #543864);
-    --gradient-card: linear-gradient(145deg, #1d1723, #141119);
-    --gradient-warm: linear-gradient(135deg, #16101c, #24192d);
-
-    --ambient-plum: rgba(100, 49, 132, .12);
-    --ambient-gold: rgba(164, 115, 65, .06);
-    --ambient-rose: rgba(110, 42, 76, .08);
+  .app.readable-font {
+    --display: Arial, sans-serif;
+    --body: Arial, sans-serif;
   }
-
-  .app.theme-dark:not(.high-contrast) .sidebar,
-  .app.theme-dark:not(.high-contrast) .contact-section {
-    background: linear-gradient(
-      160deg, #201627, #100c15
-    );
+  .app.text-spacing :is(p, li, label) {
+    line-height: 1.8 !important;
+    letter-spacing: .06em;
+    word-spacing: .12em;
   }
-
-  .app.theme-dark:not(.high-contrast) .stat-featured {
-    background: linear-gradient(
-      145deg, #34233e, #1b1122
-    );
+  .app.underline-links a {
+    text-decoration: underline !important;
+    text-underline-offset: 5px;
+    text-decoration-thickness: 2px;
   }
-
-  .app.theme-dark:not(.high-contrast)::before {
-    background: radial-gradient(
-      500px circle at var(--pointer-x, 50%) var(--pointer-y, 20%),
-      rgba(140, 95, 160, .10),
-      transparent 75%
-    );
+  .app.keyboard-focus :focus-visible {
+    outline: 3px solid #174d98 !important;
+    outline-offset: 5px !important;
   }
-}
-/* Scanner text alignment */
-
-.app .scanner-section .visual-capture-option {
-  gap: 10px;
-  margin: 20px 0 10px;
-}
-
-.app .scanner-section .visual-capture-option input {
-  margin: 0;
-  width: 20px;
-  height: 20px;
-}
-
-.app .scanner-section .visual-capture-note {
-  margin: 0 0 18px 30px;
-  line-height: 1.7;
-}
-
-.app .scanner-section .scanner-footnote {
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1fr);
-  gap: 10px;
-  margin: 18px 0;
-}
-
-.app .scanner-section .scanner-footnote p {
-  max-width: none;
-  margin: 0;
-  line-height: 1.7;
-}
-
-.app .scanner-section > .analytics-note {
-  margin: 18px 0 0 30px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border);
-  line-height: 1.7;
+  .app.theme-dark.keyboard-focus :focus-visible {
+    outline-color: #f7d778 !important;
+  }
+  .app.high-contrast.keyboard-focus :focus-visible {
+    outline-color: var(--ink) !important;
+  }
 }
