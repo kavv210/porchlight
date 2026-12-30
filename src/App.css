@@ -4322,3 +4322,40 @@
     );
   }
 }
+/* Scanner text alignment */
+
+.app .scanner-section .visual-capture-option {
+  gap: 10px;
+  margin: 20px 0 10px;
+}
+
+.app .scanner-section .visual-capture-option input {
+  margin: 0;
+  width: 20px;
+  height: 20px;
+}
+
+.app .scanner-section .visual-capture-note {
+  margin: 0 0 18px 30px;
+  line-height: 1.7;
+}
+
+.app .scanner-section .scanner-footnote {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 10px;
+  margin: 18px 0;
+}
+
+.app .scanner-section .scanner-footnote p {
+  max-width: none;
+  margin: 0;
+  line-height: 1.7;
+}
+
+.app .scanner-section > .analytics-note {
+  margin: 18px 0 0 30px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  line-height: 1.7;
+}
