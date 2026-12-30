@@ -1436,14 +1436,16 @@ function App() {
             <p className="eyebrow">A DIGITAL ACCESSIBILITY STUDIO</p>
 
             <h1>
-              The internet should feel like
-              <em> a place for everyone.</em>
+              A more accessible web
+              <em> starts here.</em>
             </h1>
 
             <p className="hero-description">
-              A considered approach to website accessibility. Discover
-              barriers, understand the people they affect, and make your
-              digital spaces more welcoming.
+             Scan websites for accessibility barriers,
+  understand how they affect users, and discover
+  practical ways to fix them. Generate detailed
+  reports, compare audits and track improvements
+  over time.
             </p>
 
             <a className="hero-link" href="#scanner">
@@ -1549,7 +1551,7 @@ function App() {
           </div>
 
           {!import.meta.env.DEV && (
-            <p className="analytics-note">Hosted demo: approved websites only. Try https://example.com. Scan reports are shared; do not enter sensitive URLs.</p>
+            <p className="analytics-note"> Scan reports are shared; do not enter sensitive URLs.</p>
           )}
           {isScanning && (
             <div className="scanning-animation" role="status" aria-live="polite">
@@ -1896,7 +1898,7 @@ function App() {
           <div id="history-clear-confirmation" hidden={!showClearConfirmation} className="history-clear-confirmation">
             {showClearConfirmation && <>
               <h3>Clear your saved audits?</h3>
-              <p>This permanently deletes only the audits saved by this browser. Other visitors' reports are not affected. Your currently open report remains available until your next scan.</p>
+              <p>This permanently deletes only the audits saved by this browser. Your currently open report remains available until your next scan.</p>
               {clearHistoryError && <p className="history-error" role="alert">{clearHistoryError}</p>}
               <div className="history-clear-actions">
                 <button type="button" className="upgrade-button" onClick={cancelClearHistory}
