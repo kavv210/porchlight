@@ -61,11 +61,12 @@ async function readApiResponse(response) {
   try {
     return JSON.parse(responseText)
   } catch {
-    const preview = responseText.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
-    const detail = preview.slice(0, 180)
-    throw new Error(
-      `The server returned an unreadable response (HTTP ${response.status}). ${detail || 'Please try again.'}`
-    )
+    // Hosting gateways sometimes return an HTML error page. Don't display
+    // its CSS, embedded fonts or other markup in the interface.
+    if ([502, 503, 504].includes(response.status)) {
+      throw new Error(`The backend is temporarily unavailable (HTTP ${response.status}). Please retry shortly.`)
+    }
+    throw new Error(`The server returned an unreadable response (HTTP ${response.status}). Please try again.`)
   }
 }
 
@@ -174,7 +175,7 @@ function ScanComparison({ history, formatDate, onScanAgain, isHistoryLoading, hi
 
   return (
     <section className="analytics-panel upgrade-panel comparison-panel" aria-labelledby="comparison-heading">
-      <h3 id="comparison-heading">Before &amp; after</h3>
+      <h3 id="comparison-heading">Compare previous audits</h3>
       <p>Compare two saved audits of the same page to track changes in flagged accessibility rules.</p>
       {isHistoryLoading && <p role="status">Refreshing saved audits…</p>}
       {historyError && (
@@ -781,6 +782,15 @@ function App() {
   const [highContrast, setHighContrast] = useState(() => readPreference('porchlight-high-contrast', false))
   const [reducedMotion, setReducedMotion] = useState(() => readPreference('porchlight-reduced-motion', window.matchMedia('(prefers-reduced-motion: reduce)').matches))
   const [showAccessibility, setShowAccessibility] = useState(false)
+  const [accessOptions, setAccessOptions] = useState(() => {
+    const saved = readPreference('porchlight-extra-accessibility', {})
+    return saved && typeof saved === 'object' ? saved : {}
+  })
+
+  useEffect(() => {
+    savePreference('porchlight-extra-accessibility', accessOptions)
+  }, [accessOptions])
+
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
     readPreference('porchlight-sidebar-collapsed', window.matchMedia('(max-width: 900px)').matches) === true
   )
@@ -1198,7 +1208,11 @@ function App() {
     <div
       className={`app ${theme === 'dark' ? 'theme-dark' : ''} ${
         highContrast ? 'high-contrast' : ''
-      } ${reducedMotion ? 'reduced-motion' : ''} text-${textSize} ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}
+      } ${reducedMotion ? 'reduced-motion' : ''} text-${textSize} ${sidebarCollapsed ? 'sidebar-collapsed' : ''}
+        ${accessOptions.readableFont ? 'readable-font' : ''}
+        ${accessOptions.textSpacing ? 'text-spacing' : ''}
+        ${accessOptions.underlineLinks ? 'underline-links' : ''}
+        ${accessOptions.keyboardFocus ? 'keyboard-focus' : ''}`}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       onKeyDown={handleWorkspaceKeyDown}
@@ -1255,25 +1269,25 @@ function App() {
 
         <nav className="sidebar-nav" aria-label="Main navigation">
           <a tabIndex={sidebarCollapsed ? -1 : undefined} onClick={handleNavigationClick} href="#dashboard" className="active">
-            <span>01</span> Overview
+            <span>01</span> Dashboard
           </a>
           <a tabIndex={sidebarCollapsed ? -1 : undefined} onClick={handleNavigationClick} href="#scanner">
-            <span>02</span> Website audit
+            <span>02</span> Scan a Website
           </a>
           <a tabIndex={sidebarCollapsed ? -1 : undefined} onClick={handleNavigationClick} href="#analytics">
-            <span>03</span> Insights
+            <span>03</span> Audit Analytics
           </a>
           <a tabIndex={sidebarCollapsed ? -1 : undefined} onClick={handleNavigationClick} href="#results">
-            <span>04</span> Audit report
+            <span>04</span> Current Report
           </a>
           <a tabIndex={sidebarCollapsed ? -1 : undefined} onClick={handleNavigationClick} href="#history">
-            <span>05</span> Your history
+            <span>05</span> Saved Audits
           </a>
           <a tabIndex={sidebarCollapsed ? -1 : undefined} onClick={handleNavigationClick} href="#learning">
-            <span>06</span> Field notes
+            <span>06</span> Accessibility Guide
           </a>
           <a tabIndex={sidebarCollapsed ? -1 : undefined} onClick={handleNavigationClick} href="#contact">
-            <span>07</span> Contact
+            <span>07</span> About &amp; Contact
           </a>
         </nav>
 
@@ -1343,7 +1357,7 @@ function App() {
             <div className="accessibility-panel-heading">
               <div>
                 <span className="eyebrow">YOUR EXPERIENCE</span>
-                <h2>Make yourself comfortable.</h2>
+                <h2>Display preferences</h2>
               </div>
 
               <button
@@ -1392,6 +1406,7 @@ function App() {
                 className={`preference-switch ${highContrast ? 'on' : ''}`}
                 onClick={() => setHighContrast(!highContrast)}
                 role="switch"
+                aria-label="High contrast"
                 aria-checked={highContrast}
               >
                 {highContrast ? 'On' : 'Off'}
@@ -1409,11 +1424,39 @@ function App() {
                 className={`preference-switch ${reducedMotion ? 'on' : ''}`}
                 onClick={() => setReducedMotion(!reducedMotion)}
                 role="switch"
+                aria-label="Reduce motion"
                 aria-checked={reducedMotion}
               >
                 {reducedMotion ? 'On' : 'Off'}
               </button>
             </div>
+
+            {[
+              ['readableFont', 'Readable font', 'Use simpler typography for easier reading.'],
+              ['textSpacing', 'Text spacing', 'Increase spacing between words and lines.'],
+              ['underlineLinks', 'Underline links', 'Make clickable links easier to identify.'],
+              ['keyboardFocus', 'Enhanced keyboard focus', 'Make keyboard navigation more visible.']
+            ].map(([key, label, description]) => (
+              <div className="preference-row" key={key}>
+                <div>
+                  <strong>{label}</strong>
+                  <p>{description}</p>
+                </div>
+                <button
+                  type="button"
+                  className={`preference-switch ${accessOptions[key] ? 'on' : ''}`}
+                  role="switch"
+                  aria-label={label}
+                  aria-checked={Boolean(accessOptions[key])}
+                  onClick={() => setAccessOptions(current => ({
+                    ...current,
+                    [key]: !current[key]
+                  }))}
+                >
+                  {accessOptions[key] ? 'On' : 'Off'}
+                </button>
+              </div>
+            ))}
 
             <button
               type="button"
@@ -1422,6 +1465,7 @@ function App() {
                 setTextSize('normal')
                 setHighContrast(false)
                 setReducedMotion(false)
+                setAccessOptions({})
                 setTheme('light')
               }}
             >
@@ -1433,7 +1477,7 @@ function App() {
         {/* HERO */}
         <section className="welcome" id="dashboard">
           <div className="hero-copy">
-            <p className="eyebrow">A DIGITAL ACCESSIBILITY STUDIO</p>
+            <p className="eyebrow">WEBSITE ACCESSIBILITY ANALYSER</p>
 
             <h1>
               A more accessible web
@@ -1441,15 +1485,13 @@ function App() {
             </h1>
 
             <p className="hero-description">
-             Scan websites for accessibility barriers,
-  understand how they affect users, and discover
-  practical ways to fix them. Generate detailed
-  reports, compare audits and track improvements
-  over time.
+              Scan websites for accessibility barriers, understand how they affect users,
+              and discover practical ways to fix them. Generate detailed reports,
+              compare audits and track improvements over time.
             </p>
 
             <a className="hero-link" href="#scanner">
-              Begin an accessibility audit <span>↗</span>
+              Scan a website <span>↗</span>
             </a>
           </div>
 
@@ -1493,13 +1535,13 @@ function App() {
         {/* SCANNER */}
         <section className="scanner-section" id="scanner">
           <div className="section-topline">
-            <span className="eyebrow">01 / THE AUDIT ROOM</span>
+            <span className="eyebrow">WEBSITE SCANNER</span>
             <span className="section-note">AUTOMATED WEBSITE CHECK</span>
           </div>
 
           <div className="scanner-heading">
             <div>
-              <h2>Let's take a closer look.</h2>
+              <h2>Scan your website.</h2>
               <p>
                 Enter a public website address to begin identifying
                 common accessibility barriers.
@@ -1534,25 +1576,24 @@ function App() {
             </button>
           </form>
 
-          <label className="visual-capture-option">
-            <input type="checkbox" checked={captureVisuals} onChange={event => setCaptureVisuals(event.target.checked)} disabled={isScanning} />
-            Include full-page desktop and mobile screenshots in this report
-          </label>
-          <p className="visual-capture-note">Screenshots are session-only; unusually large pages may use viewport captures instead. Only scan public pages.</p>
-
-          <div className="scanner-footnote">
-            <span>✳</span>
-            <p>
-              PORCHLIGHT combines automated accessibility analysis, desktop and
-              mobile-width audits, responsive layout screening and manual review.
-              These checks identify potential accessibility barriers but do not
-              establish complete WCAG conformance.
-            </p>
+          {/* One grid aligns the checkbox label and every supporting paragraph. */}
+          <div className="scanner-support-area">
+            <label className="scanner-evidence-toggle">
+              <input
+                type="checkbox"
+                checked={captureVisuals}
+                onChange={event => setCaptureVisuals(event.target.checked)}
+                disabled={isScanning}
+              />
+              <span>Include full-page desktop and mobile screenshots in this report</span>
+            </label>
+            <div className="scanner-support-copy">
+              <p>Screenshots are available during the current report session. Large pages may use viewport captures instead.</p>
+              <p>Porchlight checks desktop and mobile layouts for common accessibility barriers. Manual testing is still necessary; automated results do not establish full WCAG conformance.</p>
+              <p>Only scan public websites. Avoid entering links containing personal information or access tokens.</p>
+            </div>
           </div>
 
-          {!import.meta.env.DEV && (
-            <p className="analytics-note"> Scan reports are shared; do not enter sensitive URLs.</p>
-          )}
           {isScanning && (
             <div className="scanning-animation" role="status" aria-live="polite">
               <div className="scanning-animation-heading">
@@ -1585,11 +1626,11 @@ function App() {
         <section className="stats-section">
           <div className="section-heading">
             <div>
-              <span className="eyebrow">02 / YOUR ACTIVITY</span>
-              <h2>A little overview.</h2>
+              <span className="eyebrow">YOUR ACTIVITY</span>
+              <h2>Accessibility overview</h2>
             </div>
 
-            <p>Every audit is another opportunity to improve.</p>
+            <p>Your combined automated test results across saved audits.</p>
           </div>
 
           <div className="stats-grid">
@@ -1618,7 +1659,7 @@ function App() {
 
             <div className="stat-card">
               <span className="stat-index">04</span>
-              <p>Need a closer look</p>
+              <p>Needs manual review</p>
               <h3>{analytics.incomplete}</h3>
               <span className="stat-caption">
                 Checks requiring manual review
@@ -1631,8 +1672,8 @@ function App() {
         <section className="analytics-section" id="analytics">
           <div className="section-heading">
             <div>
-              <span className="eyebrow">03 / THE BIGGER PICTURE</span>
-              <h2>Patterns worth noticing.</h2>
+              <span className="eyebrow">SAVED AUDIT ANALYTICS</span>
+              <h2>Audit analytics</h2>
             </div>
 
             <p>Insights gathered from your saved website audits.</p>
@@ -1653,7 +1694,7 @@ function App() {
                 <div className="panel-heading">
                   <div>
                     <span className="eyebrow">01 / SEVERITY</span>
-                    <h3>What needs attention?</h3>
+                    <h3>Issues by severity</h3>
                     <p>Violations grouped by their reported severity.</p>
                   </div>
 
@@ -1871,8 +1912,8 @@ function App() {
         <section className="history-section" id="history">
           <div className="section-heading">
             <div>
-              <span className="eyebrow">04 / YOUR ARCHIVE</span>
-              <h2>Every audit, remembered.</h2>
+              <span className="eyebrow">SAVED REPORTS</span>
+              <h2>Your saved audits</h2>
             </div>
 
             <button
@@ -1898,7 +1939,7 @@ function App() {
           <div id="history-clear-confirmation" hidden={!showClearConfirmation} className="history-clear-confirmation">
             {showClearConfirmation && <>
               <h3>Clear your saved audits?</h3>
-              <p>This permanently deletes only the audits saved by this browser. Your currently open report remains available until your next scan.</p>
+              <p>This permanently deletes only the audits saved by this browser. Other visitors' reports are not affected. Your currently open report remains available until your next scan.</p>
               {clearHistoryError && <p className="history-error" role="alert">{clearHistoryError}</p>}
               <div className="history-clear-actions">
                 <button type="button" className="upgrade-button" onClick={cancelClearHistory}
@@ -1961,8 +2002,8 @@ function App() {
           <section className="stats-section current-report-stats">
             <div className="section-heading">
               <div>
-                <span className="eyebrow">05 / REPORT SNAPSHOT</span>
-                <h2>At a glance.</h2>
+                <span className="eyebrow">REPORT SNAPSHOT</span>
+                <h2>Audit summary</h2>
               </div>
             </div>
 
@@ -1987,7 +2028,7 @@ function App() {
         <section className="results-section" id="results">
           <div className="section-heading">
             <div>
-              <span className="eyebrow">06 / THE DETAILS</span>
+              <span className="eyebrow">CURRENT REPORT</span>
               <h2>Your accessibility report.</h2>
             </div>
 
@@ -2285,8 +2326,8 @@ function App() {
         <section className="learning-section" id="learning">
           <div className="section-heading">
             <div>
-              <span className="eyebrow">07 / THE FIELD NOTES</span>
-              <h2>Keep learning. Keep opening doors.</h2>
+              <span className="eyebrow">ACCESSIBILITY RESOURCES</span>
+              <h2>Learn about web accessibility</h2>
             </div>
           </div>
 
