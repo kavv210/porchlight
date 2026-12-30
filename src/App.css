@@ -4275,3 +4275,50 @@
   }
   }
 }
+@media screen {
+  .app.theme-dark:not(.high-contrast) {
+    --bg: #0b090e;
+    --surface: #141119;
+    --surface-2: #1d1723;
+    --surface-3: #292031;
+    --surface-glass: rgba(20, 17, 25, .95);
+
+    --ink: #f5eee8;
+    --ink-2: #ddd0e0;
+    --muted: #beb2c3;
+    --faint: #a99cad;
+
+    --plum: #c9acd5;
+    --plum-dark: #ead8ec;
+    --plum-soft: #34233e;
+
+    --gradient-primary: linear-gradient(125deg, #302039, #543864);
+    --gradient-card: linear-gradient(145deg, #1d1723, #141119);
+    --gradient-warm: linear-gradient(135deg, #16101c, #24192d);
+
+    --ambient-plum: rgba(100, 49, 132, .12);
+    --ambient-gold: rgba(164, 115, 65, .06);
+    --ambient-rose: rgba(110, 42, 76, .08);
+  }
+
+  .app.theme-dark:not(.high-contrast) .sidebar,
+  .app.theme-dark:not(.high-contrast) .contact-section {
+    background: linear-gradient(
+      160deg, #201627, #100c15
+    );
+  }
+
+  .app.theme-dark:not(.high-contrast) .stat-featured {
+    background: linear-gradient(
+      145deg, #34233e, #1b1122
+    );
+  }
+
+  .app.theme-dark:not(.high-contrast)::before {
+    background: radial-gradient(
+      500px circle at var(--pointer-x, 50%) var(--pointer-y, 20%),
+      rgba(140, 95, 160, .10),
+      transparent 75%
+    );
+  }
+}
